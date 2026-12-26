@@ -22,7 +22,7 @@ public enum TwaiMintResult: Sendable {
     case unavailable(message: String, cause: Error? = nil)
 }
 
-/// The closure a `TwaiPlayerView` calls to obtain a LiveKit session.
+/// The closure a `TwaiLiveKitView` calls to obtain a LiveKit session.
 ///
 /// Called once on mount and again on each reconnect attempt. Must be
 /// Sendable + async. The simplest implementation wraps a

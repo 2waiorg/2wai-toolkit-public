@@ -1,0 +1,37 @@
+# Xcode app for checking TwaiPlayerKit (the hosted player) on an iPhone.
+# No server and no keys: it mints a shopping host (Renata) through the MMM
+# demo server, the same path as the 2026-12-25 Android test.
+#
+# Generate:  xcodegen generate   (brew install xcodegen)
+name: HelloPlayer
+options:
+  bundleIdPrefix: ai.twai
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+
+packages:
+  TwaiAvatarKit:
+    path: ../..
+
+targets:
+  HelloPlayer:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+    dependencies:
+      - package: TwaiAvatarKit
+        product: TwaiPlayerKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ai.twai.helloplayer
+        PRODUCT_NAME: HelloPlayer
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"
+        DEVELOPMENT_TEAM: YOUR_TEAM_ID
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.9"
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Sources/Info.plist

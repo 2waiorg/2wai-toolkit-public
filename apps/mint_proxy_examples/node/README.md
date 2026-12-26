@@ -65,6 +65,8 @@ Your app owns the LLM entirely. `/brain` and `/brain/stream` answer
 
 ### Option 2: 2wai brain direct (`BRAIN_MODE=direct`)
 
+> **Paused since 2026-12-26.** The 2wai brain refuses Studio-issued brain keys (`401`) until per-key scoping ships, so `BRAIN_MODE=direct` with a Studio key won't work for now. Pilot partners with a key 2wai configured for them are unaffected. See [Pick your brain source](https://developers.2wai.ai/guides/brain-sources/).
+
 This proxy forwards `POST /brain` and `POST /brain/stream` to
 `https://prod.brain.2wai.ai/chat/stream` with your partner `X-API-Key`.
 Get a brain caller key (`brn_live_...` or `brn_test_...`) from the 2wai

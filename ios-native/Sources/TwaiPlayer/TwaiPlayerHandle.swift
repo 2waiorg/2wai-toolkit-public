@@ -2,12 +2,12 @@ import Foundation
 import TwaiCore
 import TwaiLiveKit
 
-/// Imperative control surface for `TwaiPlayerView` from parent SwiftUI code.
+/// Imperative control surface for `TwaiLiveKitView` from parent SwiftUI code.
 ///
 /// Grab via `.onReady { handle in ... }`:
 ///
 /// ```swift
-/// TwaiPlayerView(mint: mint)
+/// TwaiLiveKitView(mint: mint)
 ///     .onReady { handle = $0 }
 ///     .task { try? await handle?.send("Hi") }
 /// ```

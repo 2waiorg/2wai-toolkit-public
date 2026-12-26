@@ -15,7 +15,7 @@ import TwaiCore
 /// shape differs. Behavior is intended to be equivalent: same connect
 /// flow, same send envelope, same event ladder, same reconnect handling.
 ///
-/// Usage pattern — consumers typically mount `TwaiPlayerView` which
+/// Usage pattern — consumers typically mount `TwaiLiveKitView` which
 /// owns an instance of this; you only touch `TwaiEngine` directly when
 /// you want imperative control from outside a SwiftUI view tree.
 @MainActor

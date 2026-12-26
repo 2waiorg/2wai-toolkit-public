@@ -28,7 +28,7 @@ Every sample in this folder uses **Transport 0 (LiveKit)**. The older MSE-over-W
 
 ## See also
 
-- [`../ios-native/`](../ios-native/) — Swift SDK + `HelloAvatar` native-iOS sample.
+- [`../ios-native/`](../ios-native/) — Swift SDK: `TwaiPlayerKit` (the hosted player, the Swift twin of `TwaiPlayerView`) with its [`Samples/HelloPlayer`](../ios-native/Samples/HelloPlayer/) app, and the LiveKit-native `TwaiLiveKitView` with the `HelloAvatar` sample.
 - [`../samples/`](../samples/) — web sample track (vanilla JS / React / Next.js), pairs with [`twai-web-sdk`](https://github.com/2waiorg/twai-web-sdk).
 - [`../docs/`](../docs/) — toolkit-orientation docs.
 - [https://developers.2wai.ai/](https://developers.2wai.ai/) — the dev-docs site.

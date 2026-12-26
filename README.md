@@ -15,7 +15,7 @@ There are two working ways to put an avatar in your app. Both need a small serve
 
 | | What | Where |
 |---|---|---|
-| **1. The hosted player (recommended)** | The same player 2wai.ai runs, embedded in partner mode (`https://player.2wai.ai/?embed=partner`). Captions, the product card, host tools and reconnects arrive with each player release, with no SDK update. | Flutter: `TwaiPlayerView` in [`packages/twai_avatar_sdk_player_view`](packages/twai_avatar_sdk_player_view/) (an iframe on web, the system WebView on iOS and Android). Web pages: `<twai-player>` in [`packages/twai_web_component_t0`](packages/twai_web_component_t0/). |
+| **1. The hosted player (recommended)** | The same player 2wai.ai runs, embedded in partner mode (`https://player.2wai.ai/?embed=partner`). Captions, the product card, host tools and reconnects arrive with each player release, with no SDK update. | Flutter: `TwaiPlayerView` in [`packages/twai_avatar_sdk_player_view`](packages/twai_avatar_sdk_player_view/) (an iframe on web, the system WebView on iOS and Android). iOS (Swift): `TwaiPlayerView` (SwiftUI) / `TwaiPlayerViewController` (UIKit) in the `TwaiPlayerKit` product of [`ios-native/`](ios-native/#twaiplayerkit--the-hosted-player-recommended) (a WKWebView; device check app in [`ios-native/Samples/HelloPlayer/`](ios-native/Samples/HelloPlayer/)). Web pages: `<twai-player>` in [`packages/twai_web_component_t0`](packages/twai_web_component_t0/). |
 | **2. `hello_avatar` (Transport 0 in your widget tree)** | The smallest app that draws the LiveKit video itself, with `TwaiTransport0Player`. Use it when you need raw control of the stream. | [`apps/hello_avatar/`](apps/hello_avatar/) |
 
 On the web, the hosted player only loads on origins on the player's partner allow list; ask your 2wai contact to add yours. Native builds (iOS, Android) don't need it.
@@ -91,7 +91,7 @@ dependency_overrides:
 | Folder | What |
 |---|---|
 | [`packages/`](packages/) | The Flutter SDK — `twai_avatar_sdk_player_view` (`TwaiPlayerView`, the hosted player: recommended) and the Transport 0 packages (`twai_avatar_sdk`, `_core`, `_livekit`, `_speech_to_text_patched`), plus internal platform shims and a JS Custom Element package (`twai_web_component_t0`: `<twai-player>` and `<twai-avatar-t0>`). |
-| [`ios-native/`](ios-native/) | Swift SDK (SwiftUI, SPM) — `TwaiCore`, `TwaiLiveKit`, `TwaiPlayer` library products + `HelloAvatar` sample. iOS 15+. |
+| [`ios-native/`](ios-native/) | Swift SDK (SwiftUI, SPM) — `TwaiPlayerKit` (the hosted player in a WKWebView: recommended) + the LiveKit-native `TwaiCore`, `TwaiLiveKit`, `TwaiPlayer` (`TwaiLiveKitView`) library products, with the `HelloPlayer` and `HelloAvatar` samples. iOS 15+. |
 | [`apps/`](apps/) | Flutter reference samples (T0 only). See [`apps/README.md`](apps/README.md) for the map. |
 | [`samples/`](samples/) | Web sample track (vanilla JS / React / Next.js) — pairs with the TypeScript SDK ([`twai-web-sdk`](https://github.com/2waiorg/twai-web-sdk)). |
 | [`docs/`](docs/) | Toolkit-orientation docs — protocol, SDK overview, architecture, mint-proxy, integration gotchas. [`docs/README.md`](docs/README.md) is the map. |
@@ -201,7 +201,7 @@ With the hosted player, `TwaiPlayerMic` feeds one of these into `TwaiPlayerView`
 ## Companion repos + SDKs in other languages
 
 - **Web / TypeScript SDK:** [`2waiorg/twai-web-sdk`](https://github.com/2waiorg/twai-web-sdk) — `@twai/core`, `@twai/player`, `@twai/mic`, `@twai/react`, `@twai/web-component`.
-- **iOS native SDK (Swift):** this repo under [`ios-native/`](ios-native/). SwiftUI, SPM, iOS 15+. Device-verified on iPhone.
+- **iOS native SDK (Swift):** this repo under [`ios-native/`](ios-native/). SwiftUI, SPM, iOS 15+. `TwaiPlayerKit` hosts the hosted player (the Swift twin of the Flutter `TwaiPlayerView`); the LiveKit-native view is `TwaiLiveKitView` (formerly `TwaiPlayerView`). Device-verified on iPhone.
 - **Android native SDK (Kotlin):** upon request — Flutter covers Android today from the same codebase as iOS/Web/desktop.
 - **Wire protocol spec:** [`2waiorg/twai-protocol`](https://github.com/2waiorg/twai-protocol) — cross-SDK JSON Schemas + conformance vectors.
 

@@ -48,7 +48,7 @@ struct AvatarScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TwaiPlayerView(mint: mint)
+            TwaiLiveKitView(mint: mint)
                 .onReady { handle = $0 }
 
             // Simple chat composer below the avatar.
@@ -81,7 +81,7 @@ struct AvatarScreen: View {
         }
     }
 
-    // Mint closure — the one function every TwaiPlayerView needs.
+    // Mint closure — the one function every TwaiLiveKitView needs.
     private func mint() async -> TwaiMintResult {
         do {
             let session = try await api.createSession(.init(
