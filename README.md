@@ -57,7 +57,32 @@ dependencies:
 
 It needs no `dependency_overrides`. The minimal example, the API and the platform setup (iOS mic usage string, Android permissions, the web allow list) are in [its README](packages/twai_avatar_sdk_player_view/README.md). Your server's mint route is the same as for `hello_avatar`: see [`apps/mint_proxy_examples/`](apps/mint_proxy_examples/).
 
-The Transport 0 packages (`twai_avatar_sdk`, `_core`, `_livekit`) need the pins in [Pinned iOS dependencies](#pinned-ios-dependencies-load-bearing) copied into your app's `pubspec.yaml`.
+The Transport 0 packages (`twai_avatar_sdk`, `_livekit` and friends) depend on each other with no source, so a plain git dependency on one of them fails to resolve. Until they get standalone pubspecs, list them as `any` and point every one at this repo under `dependency_overrides`, together with the pins from [Pinned iOS dependencies](#pinned-ios-dependencies-load-bearing):
+
+```yaml
+dependencies:
+  twai_avatar_sdk: any
+  twai_avatar_sdk_livekit: any
+
+dependency_overrides:
+  # Same url and ref for each; only `path` changes.
+  twai_avatar_sdk:
+    git: {url: https://github.com/2waiorg/2wai-toolkit-public, ref: main, path: packages/twai_avatar_sdk}
+  twai_avatar_sdk_livekit:
+    git: {url: https://github.com/2waiorg/2wai-toolkit-public, ref: main, path: packages/twai_avatar_sdk_livekit}
+  twai_avatar_sdk_core:
+    git: {url: https://github.com/2waiorg/2wai-toolkit-public, ref: main, path: packages/twai_avatar_sdk_core}
+  twai_avatar_sdk_player:
+    git: {url: https://github.com/2waiorg/2wai-toolkit-public, ref: main, path: packages/twai_avatar_sdk_player}
+  twai_avatar_sdk_video_player:
+    git: {url: https://github.com/2waiorg/2wai-toolkit-public, ref: main, path: packages/twai_avatar_sdk_video_player}
+  twai_avatar_sdk_web_mse:
+    git: {url: https://github.com/2waiorg/2wai-toolkit-public, ref: main, path: packages/twai_avatar_sdk_web_mse}
+  livekit_client: 2.8.1
+  flutter_webrtc: 1.4.0
+  speech_to_text:
+    git: {url: https://github.com/2waiorg/2wai-toolkit-public, ref: main, path: packages/twai_speech_to_text_patched}
+```
 
 ---
 
