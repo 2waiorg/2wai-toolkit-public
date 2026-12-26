@@ -1,3 +1,9 @@
+// SUPERSEDED (2026-12): `/v1/sessions/:sid/speak` returns 409
+// not_available_on_livekit on LiveKit sessions, so the BYO-brain `/speak` button below no
+// longer works. Use apps/hello_avatar (room chat via send()) or the
+// hosted player (TwaiPlayerView). Verbatim `lk.say` is alignment-plan
+// Phase 2.4. Kept for reference only; see this app's README.
+//
 // Direct exercise of the twai-api gateway on Transport 0 (LiveKit).
 // Zero twai SDK deps: this app talks to /v1/* itself and joins the
 // LiveKit room via the `livekit_client` package directly, so you can

@@ -9,5 +9,7 @@ import 'browser_speech/browser_speech_transcriber.dart';
 /// native), so customers write `DefaultTranscriber()` once and the
 /// SDK picks the right implementation per build.
 class DefaultTranscriber extends BrowserSpeechTranscriber {
-  DefaultTranscriber({super.languageCode});
+  /// [preferOnDevice] matches the native constructor; the browser's SpeechRecognition
+  /// offers no on-device choice, so it is ignored here.
+  DefaultTranscriber({super.languageCode, bool preferOnDevice = false});
 }

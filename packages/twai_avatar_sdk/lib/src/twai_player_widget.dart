@@ -167,6 +167,12 @@ class TwaiPlayer extends StatefulWidget {
 
   /// Non-null → route through Adapter 4 (twai-api `/v1/*`). See the
   /// constructor doc for the mode split.
+  ///
+  /// **Retired**: this path mints over `mse-ws`, which the gateway answers
+  /// with 410 `transport_retired`. Use the LiveKit player
+  /// (`twai_avatar_sdk_livekit`).
+  @Deprecated('mse-ws is retired (410 transport_retired). Use the LiveKit '
+      'player from twai_avatar_sdk_livekit.')
   final TwaiApiRestClient? twaiApiRestClient;
 
   /// Optional brain callback for Adapter 4 (user text → reply). Ignored
@@ -239,14 +245,17 @@ class _TwaiPlayerState extends State<TwaiPlayer> {
     // Adapter 4 opt-in: caller passed a twai-api REST client. Use the
     // factory that bakes the right auto-behavior defaults (all
     // penthouse-side fetches off; twai-api doesn't serve them).
-    if (widget.twaiApiRestClient != null) {
+    // ignore: deprecated_member_use_from_same_package
+    final apiRest = widget.twaiApiRestClient;
+    if (apiRest != null) {
+      // ignore: deprecated_member_use
       return TwaiPlayerHandle.forApiSession(
         avatar: widget.avatar,
         outfit: widget.outfit,
         env: widget.env,
         config: widget.config,
         autoConnect: widget.autoConnect,
-        restClient: widget.twaiApiRestClient!,
+        restClient: apiRest,
         brain: widget.brain,
         streamingBrain: widget.streamingBrain,
       );

@@ -270,6 +270,12 @@ class TwaiPlayerHandle {
   /// as it streams from an LLM — dramatically lower time-to-first-word
   /// than [brain]'s single-shot pattern. Mutually exclusive with [brain];
   /// see [TwaiStreamingBrainCallback] for the contract.
+  ///
+  /// **Retired**: [TwaiApiChatSession] mints over `mse-ws`, which the
+  /// gateway answers with 410 `transport_retired`, so `connect` fails.
+  /// Use the LiveKit handle from `twai_avatar_sdk_livekit`.
+  @Deprecated('mse-ws is retired (410 transport_retired). Use the LiveKit '
+      'handle from twai_avatar_sdk_livekit.')
   factory TwaiPlayerHandle.forApiSession({
     required PlayerAvatar avatar,
     required TwaiApiRestClient restClient,
@@ -339,14 +345,14 @@ class TwaiPlayerHandle {
   final bool autoRecordReply;
 
   /// Non-null → Adapter 4 (twai-api /v1/*). The [_sessionFactory]
-  /// returns a [TwaiApiChatSession] pointed at this REST client on
+  /// returns a (retired) `TwaiApiChatSession` pointed at this REST client on
   /// every connect + reconnect. See [TwaiPlayerHandle.forApiSession]
   /// for the ergonomic factory that flips off the penthouse-side
   /// auto-behaviors at the same time.
   final TwaiApiRestClient? twaiApiRestClient;
 
   /// Adapter 4 brain callback (only consulted when [twaiApiRestClient]
-  /// is non-null). See [TwaiApiChatSession] docs.
+  /// is non-null). See the `TwaiApiChatSession` docs.
   final TwaiBrainCallback? _brain;
 
   /// Adapter 4 streaming brain callback (only consulted when
@@ -744,6 +750,9 @@ class TwaiPlayerHandle {
     // and TTS-style integrations).
     final apiRest = twaiApiRestClient;
     if (apiRest != null) {
+      // Retired mse-ws path, kept so existing callers get a typed
+      // TwaiApiTransportRetiredException instead of a compile break.
+      // ignore: deprecated_member_use
       return TwaiApiChatSession(
         restClient: apiRest,
         brain: _brain,

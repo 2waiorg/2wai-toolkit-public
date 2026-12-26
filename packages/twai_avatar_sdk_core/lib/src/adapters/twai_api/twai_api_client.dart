@@ -1,13 +1,16 @@
 /// REST + WebSocket clients for the twai-api (`/v1/*`) wire.
 ///
-/// - [TwaiApiRestClient] wraps the control-plane calls (POST /v1/sessions,
-///   POST /v1/sessions/{sid}/speak, POST /v1/sessions/{sid}/interrupt,
-///   DELETE /v1/sessions/{sid}).
-/// - [TwaiApiWsClient] wraps the `/v1/stream` WebSocket — demuxes
-///   `session.ready` + `speaking` text frames from the fMP4 binary frames.
+/// - [TwaiApiRestClient] wraps the control-plane calls. Current:
+///   `POST /v1/sessions` (LiveKit, [TwaiApiRestClient.createLiveKitSession]),
+///   `DELETE /v1/sessions/{sid}`, `GET /v1/avatars/{owner}/{name}`.
+///   Deprecated (retired `mse-ws` transport; 409 `not_available_on_livekit`
+///   on LiveKit sessions): `createSession`, `/speak`, `/interrupt`.
+/// - [TwaiApiWsClient] (deprecated) wraps the retired `/v1/stream`
+///   WebSocket.
 ///
-/// Both are usable standalone (for advanced flows / tests) or via
-/// [TwaiApiChatSession] which ties them into the [ChatSession] interface.
+/// Non-2xx responses are parsed from the gateway's
+/// `{"error": {"type", "code", "message", "request_id"}}` envelope into
+/// typed exceptions (see `twaiApiExceptionFor` in `twai_api_errors.dart`).
 library;
 
 import 'dart:async';
@@ -63,33 +66,53 @@ class TwaiApiRestClient {
   /// per-request cookie, or a customer-defined mint-proxy Bearer.
   TwaiCredentials get credentials => _credentials;
 
-  /// POST /v1/sessions — mint a fresh session. Returns
-  /// `{session_id, client_token, websocket_url}`.
+  /// POST /v1/sessions with `transport: "mse-ws"` — the retired MSE-era
+  /// mint, which returned `{session_id, client_token, websocket_url}`.
+  ///
+  /// The gateway now answers an `mse-ws` mint with HTTP 410
+  /// `transport_retired`, which this method surfaces as
+  /// [TwaiApiTransportRetiredException]. If a LiveKit body comes back
+  /// instead (e.g. a mint-proxy dropped the `transport` field and the
+  /// gateway defaulted to `livekit`), the method best-effort `DELETE`s
+  /// that session so it does not hold a concurrency slot, then throws
+  /// the same exception with [TwaiApiTransportRetiredException.liveKitSessionId]
+  /// set. A legacy `websocket_url` body (old gateway, test double) still
+  /// parses.
+  @Deprecated('mse-ws is retired: the gateway answers 410 transport_retired. '
+      'Use createLiveKitSession.')
   Future<TwaiApiSessionMint> createSession(TwaiApiSessionRequest req) async {
     final resp = await _post(
       baseUrl.resolve('v1/sessions'),
       body: jsonEncode(req.toJson()),
     );
-    // Gateway returns 201 on create per app/routers/sessions.py:74.
+    // Gateway returns 201 on create (app/routers/sessions.py).
     _throwIfNotOk(resp, expected: {201, 200});
     return _decodeMint(resp);
   }
 
   /// POST /v1/sessions with `transport: "livekit"` -- mint an
-  /// Adapter-5 (LiveKit/WebRTC) session. Same endpoint as
-  /// [createSession], different request + response envelope.
+  /// Adapter-5 (LiveKit/WebRTC) session. LiveKit is the gateway's only
+  /// streaming transport.
   ///
-  /// Returns the LiveKit connection tuple:
-  /// `{session_id, livekit_url, participant_token, room_name, agent_identity}`.
-  ///
-  /// The `agent_identity` hint tells the SDK-side client which
-  /// participant in the room is the avatar's agent (livealman-host);
-  /// data events from other participants are ignored.
+  /// Returns the LiveKit connection tuple plus the room's chat contract:
+  /// `{session_id, livekit_url, participant_token, room_name,
+  /// agent_identity, chat, expires_at[, verbatim][, voice_id_ignored]}`.
   ///
   /// Requires the gateway's LiveKit transport to be configured AND the
   /// target avatar to have `livekit_profile` set to a slug in the
-  /// gateway's allowlist. Fail-closed: 503 if unconfigured, 404 if
-  /// avatar not enabled, 404 if profile not allowed.
+  /// gateway's allowlist. Fail-closed. Typed failures:
+  ///   - 404 `no_such_avatar` → [TwaiApiNotFoundException];
+  ///     `livekit_not_enabled_for_avatar` / `livekit_profile_not_allowed`
+  ///     → [TwaiApiLiveKitNotEnabledException]
+  ///   - 403 `verbatim_not_enabled` → [TwaiApiVerbatimNotEnabledException]
+  ///   - 422 `invalid_verbatim` / `unknown_transport` →
+  ///     [TwaiApiInvalidRequestException]
+  ///   - 429 `concurrency_cap` / `platform_busy` / `livekit_rate_limited`
+  ///     → [TwaiApiRateLimitedException] (with `retryAfterSeconds`)
+  ///   - 503 `verbatim_unavailable` / `livekit_not_configured` →
+  ///     [TwaiApiServiceUnavailableException]
+  ///   - 502 `upstream_unavailable` / `livekit_broker_*` →
+  ///     [TwaiApiUpstreamException]
   Future<TwaiApiLiveKitMint> createLiveKitSession(
       TwaiApiLiveKitSessionRequest req) async {
     final resp = await _post(
@@ -122,8 +145,15 @@ class TwaiApiRestClient {
   }
 
   /// POST /v1/sessions/{sid}/speak — enqueue TTS + video for the
-  /// literal text. Fire-and-forget on the app side; the SDK's WS is
-  /// the observable side channel.
+  /// literal text on an MSE-era session.
+  ///
+  /// On a LiveKit session the gateway answers 409
+  /// `not_available_on_livekit` ([TwaiApiNotAvailableOnLiveKitException]);
+  /// on an old MSE session, 410 ([TwaiApiTransportRetiredException]).
+  /// Send the turn on the room's `chat.send_topic` instead, or mint with
+  /// `verbatim: true` and use `chat.say_topic` for exact speech.
+  @Deprecated('Returns 409 not_available_on_livekit on LiveKit sessions. '
+      'Send turns on the room chat topic (TwaiApiLiveKitMint.chat).')
   Future<void> speak(String sessionId, String text, {String? voiceId}) async {
     final resp = await _post(
       baseUrl.resolve('v1/sessions/$sessionId/speak'),
@@ -132,7 +162,10 @@ class TwaiApiRestClient {
     _throwIfNotOk(resp, expected: {200, 202});
   }
 
-  /// POST /v1/sessions/{sid}/interrupt — flush the current utterance.
+  /// POST /v1/sessions/{sid}/interrupt — flush the current utterance on
+  /// an MSE-era session. 409 `not_available_on_livekit` on LiveKit
+  /// sessions ([TwaiApiNotAvailableOnLiveKitException]).
+  @Deprecated('Returns 409 not_available_on_livekit on LiveKit sessions.')
   Future<void> interrupt(String sessionId) async {
     final resp = await _post(
       baseUrl.resolve('v1/sessions/$sessionId/interrupt'),
@@ -189,19 +222,16 @@ class TwaiApiRestClient {
     // callers can `catch (TwaiApiAvatarNotFoundException)` without
     // string-matching the body.
     if (resp.statusCode == 404) {
-      String? detail;
-      try {
-        final body = jsonDecode(resp.body);
-        if (body is Map && body['detail'] is String) {
-          detail = body['detail'] as String;
-        }
-      } on FormatException {
-        // Non-JSON body — leave detail null.
-      }
+      // `{"error": {"code": "no_such_avatar", ...}}` today; a legacy
+      // `{"detail": "..."}` body is still read. Non-JSON → null detail.
+      final env = TwaiApiErrorEnvelope.parse(resp.body,
+          requestIdHeader: resp.headers['x-request-id']);
       throw TwaiApiAvatarNotFoundException(
         owner: owner,
         name: name,
-        detail: detail,
+        detail: env.code,
+        requestId: env.requestId,
+        errorType: env.type,
       );
     }
 
@@ -265,26 +295,11 @@ class TwaiApiRestClient {
 
   void _throwIfNotOk(http.Response resp, {required Set<int> expected}) {
     if (expected.contains(resp.statusCode)) return;
-    switch (resp.statusCode) {
-      case 401:
-        throw TwaiApiUnauthorizedException(body: resp.body);
-      case 403:
-        throw TwaiApiForbiddenException(body: resp.body);
-      case 429:
-        final ra = resp.headers['retry-after'];
-        throw TwaiApiRateLimitedException(
-          body: resp.body,
-          retryAfterSeconds: ra == null ? null : int.tryParse(ra),
-        );
-      default:
-        throw TwaiApiHttpException(
-          statusCode: resp.statusCode,
-          body: resp.body,
-        );
-    }
+    throw twaiApiExceptionFor(resp.statusCode, resp.body,
+        headers: resp.headers);
   }
 
-  TwaiApiSessionMint _decodeMint(http.Response resp) {
+  Future<TwaiApiSessionMint> _decodeMint(http.Response resp) async {
     final Object? decoded;
     try {
       decoded = jsonDecode(resp.body);
@@ -297,6 +312,31 @@ class TwaiApiRestClient {
     if (decoded is! Map<String, dynamic>) {
       throw TwaiApiTransportException(
         message: 'Expected JSON object, got ${decoded.runtimeType}',
+      );
+    }
+    // The gateway defaults to `livekit` when `transport` is absent, so a
+    // mint-proxy that drops the field gets a LiveKit body here. That
+    // session cannot play on this MSE path: free its slot, then fail with
+    // a typed error rather than a "missing websocket_url" parse crash.
+    final isLiveKit = decoded['transport'] == 'livekit' ||
+        (decoded['websocket_url'] == null && decoded['livekit_url'] != null);
+    if (isLiveKit) {
+      final sid = decoded['session_id'];
+      if (sid is String && sid.isNotEmpty) {
+        try {
+          await deleteSession(sid);
+        } on Exception {
+          // Best effort: a mint-proxy may not expose DELETE. The gateway
+          // reaps abandoned sessions on its own.
+        }
+      }
+      throw TwaiApiTransportRetiredException(
+        statusCode: resp.statusCode,
+        body: resp.body,
+        message: 'POST /v1/sessions returned a LiveKit session; the mse-ws '
+            'transport is retired. Use createLiveKitSession.',
+        requestId: resp.headers['x-request-id'],
+        liveKitSessionId: sid is String ? sid : null,
       );
     }
     try {
@@ -318,6 +358,11 @@ class TwaiApiRestClient {
 ///   is up and ready to accept `/speak` calls.
 /// - Later text frames: `{"type":"speaking","value":"start|stop","pts":...}`.
 /// - Binary frames: fMP4 init segment (once) then media segments (repeated).
+///
+/// **Retired** with the `mse-ws` transport: the gateway no longer mints
+/// `/v1/stream` sessions. LiveKit sessions connect with `livekit_client`
+/// using a [TwaiApiLiveKitMint].
+@Deprecated('mse-ws is retired. Use createLiveKitSession + livekit_client.')
 class TwaiApiWsClient {
   TwaiApiWsClient({WebSocketChannelFactory? channelFactory})
       : _channelFactory = channelFactory ?? WebSocketChannel.connect;

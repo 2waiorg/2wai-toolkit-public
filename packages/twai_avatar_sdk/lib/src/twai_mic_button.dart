@@ -49,6 +49,7 @@ class TwaiMicButton extends StatefulWidget {
     required this.transcriber,
     required this.onTranscript,
     this.onInterim,
+    this.onListeningChanged,
     this.onError,
     this.gesture = TwaiMicGesture.tapToToggle,
     this.enabled = true,
@@ -76,12 +77,17 @@ class TwaiMicButton extends StatefulWidget {
   /// partial text at all.
   final ValueChanged<String>? onInterim;
 
+  /// Optional: called with true when listening starts and false when it
+  /// ends (committed, cancelled, or an error). Lets the consumer show a
+  /// "Listening…" hint before any words arrive.
+  final ValueChanged<bool>? onListeningChanged;
+
   /// Optional error callback. If null, errors are silently swallowed
   /// (the visual returns to idle either way). Consumers that want to
   /// surface a snackbar / banner pass a handler.
   final void Function(TranscriberError err)? onError;
 
-  /// See [TwaiMicGesture]. Default push-to-talk.
+  /// See [TwaiMicGesture]. Default tap-to-toggle.
   final TwaiMicGesture gesture;
 
   /// When false, the button renders disabled and refuses gestures.
@@ -160,7 +166,9 @@ class _TwaiMicButtonState extends State<TwaiMicButton> {
     // didn't mean.
     if (oldWidget.enabled && !widget.enabled && _listening) {
       unawaited(widget.transcriber.cancel());
-      if (mounted) setState(() => _listening = false);
+      // The parent is mid-build here: tell it after this frame.
+      _listening = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) => widget.onListeningChanged?.call(false));
     }
   }
 
@@ -177,15 +185,21 @@ class _TwaiMicButtonState extends State<TwaiMicButton> {
     _transcriptSub = widget.transcriber.transcripts.listen((event) {
       if (event.isFinal) {
         if (event.text.isNotEmpty) widget.onTranscript(event.text);
-        if (mounted && _listening) setState(() => _listening = false);
+        if (mounted && _listening) _setListening(false);
       } else {
         widget.onInterim?.call(event.text);
       }
     });
     _errorSub = widget.transcriber.errors.listen((err) {
       widget.onError?.call(err);
-      if (mounted && _listening) setState(() => _listening = false);
+      if (mounted && _listening) _setListening(false);
     });
+  }
+
+  void _setListening(bool v) {
+    if (_listening == v) return;
+    setState(() => _listening = v);
+    widget.onListeningChanged?.call(v);
   }
 
   Future<void> _ensureInitialized() async {
@@ -200,18 +214,18 @@ class _TwaiMicButtonState extends State<TwaiMicButton> {
 
   Future<void> _startListening() async {
     if (!widget.enabled || !_available || _listening) return;
-    setState(() => _listening = true);
+    _setListening(true);
     try {
       await widget.transcriber.start();
     } catch (e) {
       debugPrint('[TwaiMicButton] start failed: $e');
-      if (mounted) setState(() => _listening = false);
+      if (mounted) _setListening(false);
     }
   }
 
   Future<void> _stopListening() async {
     if (!_listening) return;
-    setState(() => _listening = false);
+    _setListening(false);
     try {
       await widget.transcriber.stop();
     } catch (e) {
@@ -221,7 +235,7 @@ class _TwaiMicButtonState extends State<TwaiMicButton> {
 
   Future<void> _cancelListening() async {
     if (!_listening) return;
-    setState(() => _listening = false);
+    _setListening(false);
     try {
       await widget.transcriber.cancel();
     } catch (e) {

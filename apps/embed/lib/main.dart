@@ -134,6 +134,7 @@ class _EmbedRootState extends State<_EmbedRoot> {
         url: m.livekitUrl.toString(),
         token: m.participantToken,
         room: m.roomName,
+        chat: m.chat,
       );
     } on TwaiApiRateLimitedException catch (e) {
       final retry = e.retryAfterSeconds ?? 60;

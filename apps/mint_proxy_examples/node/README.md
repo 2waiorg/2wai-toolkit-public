@@ -1,15 +1,18 @@
 # Node / Express mint proxy
 
-Requires Node 18+ (for native `fetch`).
+Requires Node 18+ (for native `fetch`). Read [../README.md](../README.md)
+first. It covers what the browser may send and the security checklist.
 
 ## Run
 
 ```
+cp .env.example .env     # set SK_KEY, ALLOWED_AVATAR_IDS, USER_ID_SALT
 npm install
-SK_KEY=sk_test_... node server.js
+node server.js
 ```
 
-Then point the Flutter SDK at `http://localhost:8787`:
+Then point the SDK, `<twai-player mint-url>` or `TwaiPlayerView` at
+`http://localhost:8787`:
 
 ```dart
 final rest = TwaiApiRestClient(
@@ -20,55 +23,73 @@ final rest = TwaiApiRestClient(
 
 ## Env
 
-| Var              | Default                                                          |
-| ---------------- | ---------------------------------------------------------------- |
-| `SK_KEY`         | (required)                                                       |
-| `UPSTREAM`       | staging twai-api URL                                             |
-| `ALLOWED_ORIGIN` | `*` (tighten in prod)                                            |
-| `PORT`           | `8787`                                                           |
-| `GEN_UPSTREAM`   | `https://2wai.ai` — target for the dev `/v1/avatars` handler     |
-| `GEN_BEARER`     | (optional) session bearer gen-2wai accepts for private avatars   |
+| Var | Default |
+| --- | ------- |
+| `SK_KEY` | (required) |
+| `ALLOWED_AVATAR_IDS` | (required) comma list. Other avatar ids get 403; an omitted `avatar_id` uses the first one |
+| `USER_ID_SALT` | unset, which means no `user_id` is sent. Set a long random string |
+| `ALLOW_VERBATIM` | `false` |
+| `MINT_RATE_LIMIT` / `MINT_RATE_WINDOW_S` | `10` / `60` (per client IP) |
+| `TRUST_PROXY` | `false`. This is Express `trust proxy` (`true` or a hop count) for running behind a load balancer |
+| `ALLOWED_AVATAR_HANDLES` | unset (catalog route serves any handle the `sk_` can see) |
+| `UPSTREAM` | `https://api.2wai.ai` |
+| `ALLOWED_ORIGIN` | `*` (tighten in prod) |
+| `PORT` | `8787` |
+| `BRAIN_MODE` | `none` (BYO), `direct` (partner key) or `gateway` (metered, future) |
+| `BRAIN_API_KEY` | Required when `BRAIN_MODE=direct`. A `brn_live_...` key from Avatar Studio |
+| `BRAIN_BASE_URL` | `https://prod.brain.2wai.ai` (HTTPS enforced) |
+| `BRAIN_AVATAR` | `brian-alman` (brain-side avatar slug) |
 
-## Catalog hydrate (`GET /v1/avatars/{owner}/{name}`)
+## The auth hook
 
-The handler in `server.js` is the **dev-only reference** for the
-catalog-hydrate route. It talks directly to gen-2wai's
-`/api/gen/avatar-page/{owner}/{name}` and translates the response
-into the shape `TwaiApiRestClient.getAvatar()` consumes:
+`authorizeRequest(req)` in `server.js` runs before every mint and every
+`/brain` call. It lets everyone through. Replace it with your own login
+check, and return `{ ok: true, userKey: <your user id> }` so the brain
+memory is keyed to the signed-in user rather than to whatever the browser
+sent.
 
-```
-AvatarPage                            TwaiApiAvatar
-──────────                            ─────────────
-rid                     →             avatar_id
-avatarname              →             name
-name                    →             display_name
-owner                   →             owner
-listed                  →             listed
-idleUrl                 →             idle_url (nullable)
-posterUrl               →             poster_url (nullable)
-greeting.{video_url,
-          text}         →             greeting.{video_url, text,
-                                                id, kind} + null
-                                                consumption_key
-description, topics,
-likeCount, likedByMe,
-shareUrl, publicName,
-house, ownerDisplay     →             dropped (not toolkit concern)
-```
+## Brain source: pick one of three modes
 
-**Not for production.** The twai-api gateway (`c:/Dev/twai-api`) is
-the real home for this route. The handler here is a blueprint for
-that port + a smoke-test target for the SDK while the gateway PR is
-in flight. Once the gateway ships `GET /v1/avatars/{owner}/{name}`,
-delete this handler and forward the route the same way the session
-routes are forwarded.
+Your client's brain wiring is the same in all three. You only change
+this server's env.
 
-Full design + rationale: `docs/catalog_hydrate_plan.md` +
-`docs/catalog_hydrate_prior_art_analysis.md` in the toolkit repo.
+The brain chooses **each avatar's model on 2wai's side**. The brain
+ignores any model or provider a caller sends, so this proxy has no
+model setting. The `/brain` routes send `{message, user_id, avatar}`,
+and `user_id` is derived the same way as the mint's.
+
+### Option 1: BYO brain (`BRAIN_MODE=none`, default)
+
+Your app owns the LLM entirely. `/brain` and `/brain/stream` answer
+`410 brain_not_configured`.
+
+### Option 2: 2wai brain direct (`BRAIN_MODE=direct`)
+
+This proxy forwards `POST /brain` and `POST /brain/stream` to
+`https://prod.brain.2wai.ai/chat/stream` with your partner `X-API-Key`.
+Get a brain caller key (`brn_live_...` or `brn_test_...`) from the 2wai
+Avatar Studio under `/developers/brain-keys`. HTTPS is enforced, so a
+plain-HTTP `BRAIN_BASE_URL` refuses to boot.
+
+### Option 3: 2wai brain via gateway (`BRAIN_MODE=gateway`)
+
+This mode is not yet shipped on the gateway. It returns 501 until
+twai-api exposes `/v1/brain/chat`.
+
+Full comparison and decision tree:
+<https://developers.2wai.ai/guides/brain-sources/>
+
+## Catalog (`GET /v1/avatars/{owner}/{name}`)
+
+This route is forwarded to the gateway with the `sk_`, the same way as the
+session routes. The gateway does the gen-2wai lookup and the response
+shaping. Set `ALLOWED_AVATAR_HANDLES` if your `sk_` can see private
+avatars you don't want served to the public.
 
 ## Deploy
 
-Any Node hoster works. For customer apps already running Express:
-mount the routes from `server.js` onto your existing app under a
-prefix like `/twai`; the SDK's `TwaiApiRestClient` supports prefixed
-base URLs via `baseUrl: Uri.parse('https://yourapp.com/twai')`.
+Any Node host works. For customer apps already running Express, mount the
+routes from `server.js` onto your existing app under a prefix like
+`/twai`. The SDK's `TwaiApiRestClient` supports prefixed base URLs via
+`baseUrl: Uri.parse('https://yourapp.com/twai')`. The rate limiter is in
+memory and per process, so use a shared one if you run several.

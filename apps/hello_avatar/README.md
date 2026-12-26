@@ -8,10 +8,10 @@ If you're new to the toolkit, read this app's `lib/main.dart` (~150 LOC) top-to-
 
 - **[`TwaiTransport0Player`](../../packages/twai_avatar_sdk_livekit/lib/src/transport0/twai_transport0_player.dart)** — the drop-in T0 widget. Consumer provides a mint closure + an idle-video URL + a handful of callbacks.
 - **[`TwaiMicButton`](../../packages/twai_avatar_sdk/lib/src/twai_mic_button.dart)** — push-to-talk / tap-to-toggle mic button. Zero-config default via `DefaultTranscriber()` (browser `SpeechRecognition` on web, `speech_to_text` on native).
-- **[`TwaiApiRestClient`](../../packages/twai_avatar_sdk_core/lib/src/twai_api/twai_api_rest_client.dart)** — REST client for `POST /v1/sessions` against a customer's mint proxy.
+- **[`TwaiApiRestClient`](../../packages/twai_avatar_sdk_core/lib/src/adapters/twai_api/twai_api_client.dart)** — REST client for `POST /v1/sessions` against a customer's mint proxy.
 - **[`NetworkVideoIdle`](../../packages/twai_avatar_sdk/lib/src/avatar_idle_source.dart)** — looping idle video source.
 
-What's NOT here: reconnect discipline, chat log, status badge, styled UI, error surfacing. Those live in the fuller samples ([`enlighten`](../enlighten/), [`jesus`](../jesus/), [`mmm_demo`](../mmm_demo/)).
+What's NOT here: reconnect discipline, chat log, status badge, styled UI, error surfacing. If you want those without writing them, use the hosted player instead: `TwaiPlayerView` in [`packages/twai_avatar_sdk_player_view`](../../packages/twai_avatar_sdk_player_view/) handles reconnects, captions and errors inside the player.
 
 ## Running
 
@@ -39,8 +39,7 @@ flutter run -d chrome \
 
 ## Read next
 
-- [`../enlighten`](../enlighten/) — full customer-shape app (chat log, status, error handling). Verified on iPhone 15.
-- [`../mmm_demo/lib/product_chat_screen.dart`](../mmm_demo/lib/product_chat_screen.dart) — same shape + full Lumara reconnect discipline (`_reconnectToken`, `_pendingUserText`).
+- [`TwaiPlayerView`](../../packages/twai_avatar_sdk_player_view/README.md) — the hosted player, the recommended path when you don't need the raw stream.
+- [Mint proxy examples](../mint_proxy_examples/) — the server piece (Node / Python / Cloudflare Worker).
 - [Toolkit architecture](../../docs/architecture.md).
 - [iOS mic + LiveKit coexistence](../../docs/mic_lifecycle_ios_livekit.md) — why the workspace pins `speech_to_text` to a patched copy.
-- [Android mic status](../../docs/mic_android_pending.md) — intermittent silent-drop diagnostic + recipe.

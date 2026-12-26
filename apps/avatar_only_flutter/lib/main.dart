@@ -1,3 +1,9 @@
+// SUPERSEDED (2026-12): `/v1/sessions/:sid/speak` returns 409
+// not_available_on_livekit on LiveKit sessions, so the brain-callback round trip below no
+// longer works. Use apps/hello_avatar (room chat via send()) or the
+// hosted player (TwaiPlayerView). Verbatim `lk.say` is alignment-plan
+// Phase 2.4. Kept for reference only; see this app's README.
+//
 // candy_demo — Flutter twin of Mason's apimila-demo, migrated to
 // Transport 0 (LiveKit) — the wire since 2026-08-22 (ADR-045 / ADR-049).
 //
@@ -130,6 +136,7 @@ class _HomeState extends State<_Home> {
         url: m.livekitUrl.toString(),
         token: m.participantToken,
         room: m.roomName,
+        chat: m.chat,
       );
     } on TwaiApiRateLimitedException catch (e) {
       throw t0.MintRateLimited(e.retryAfterSeconds ?? 60);

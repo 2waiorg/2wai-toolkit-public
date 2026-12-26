@@ -118,3 +118,76 @@ When Mason's `@twai/web-component` T0 shape ships:
 3. Change the tag from `<twai-avatar-t0>` to `<twai-avatar-lk>` (or pass `'twai-avatar-t0'` to `defineTwaiAvatarLiveKit` to keep the toolkit tag).
 
 Nothing else changes — attributes, events, callable methods are identical.
+
+## `<twai-player>`: the hosted player (recommended)
+
+`defineTwaiPlayer()` registers `<twai-player>`, which shows the same player
+2wai.ai, gen, the iOS app and the Flutter `TwaiPlayerView` use
+(`https://player.2wai.ai/?embed=partner`) in an iframe. Every player release
+(the flow-warp idle/talking transition, captions, the product card, host tools)
+reaches the page with no toolkit release. It is a copy of twai-web-sdk's
+`PlayerView` / `<twai-player>` (2waiorg/twai-web-sdk#5); the full attribute and
+event list is at the top of `src/twaiPlayer.ts`.
+
+```js
+import { defineTwaiPlayer } from '@2wai/web-component-t0'
+defineTwaiPlayer()
+```
+```html
+<twai-player avatar-id="gen-…" avatar-name="Mila" idle-url="https://…/idle.mp4"
+             mint-url="/api/twai/mint" autostart></twai-player>
+```
+
+The page's server mints the room (`POST /v1/sessions` with your `sk_`), and the
+page's origin must be on the player's `PARTNER_ORIGINS` allow list.
+`<twai-avatar-t0>` still draws the video itself and cross-fades.
+
+### Refused mints
+
+Throw `MintRefused(status, message, retryAfterS)` from a `mint` function: 401,
+403, 404 and 429 get a sentence in the player, 503 a wait of `retryAfterS`
+seconds (30 when not given). `retryAfterS` is forwarded when above 0, capped at
+`MAX_RETRY_AFTER_S` (3600). `mint-url` / `mintFromUrl(url)` read `Retry-After`
+on a 429 or 503 (seconds or an HTTP date, via `parseRetryAfter`) and pick up
+`session_id` / `sessionId` from the reply.
+
+### Checked before sending
+
+`PlayerView` runs the player's own checks (`toolsProblem`, `cardProblem`,
+`lookProblem`; avatar-player `src/partner/protocol.ts`, v165) and reports a
+refusal as `twai-error` with `local: true`, once per distinct bad value. A
+refused tool list or card is sent as `null`, so the player drops the last good
+one; tool calls are dropped while the list is refused. A context over
+`MAX_CONTEXT_CHARS` (3600) is cut and reported as a local `context_truncated`;
+an opener over 500 is cut.
+
+Constants: `ERROR_REASONS` (`invalid_message`, `context_truncated`,
+`connect_failed`, `mint_failed`; player v165 never sends `mint_failed`),
+`END_CAUSES` for `twai-ended` (`agent-ended`, `transport-ended`, `ended`),
+`END_REASONS`, `TOOL_LIMITS`, `CARD_LIMITS`, and the `MAX_*` caps.
+
+### Ending sessions
+
+Opt in with `end-url` (or the `end` property, a function `(minted, reason)`)
+and return `session_id` from your mint:
+
+```html
+<twai-player ... mint-url="/api/twai/mint" end-url="/api/twai/end"></twai-player>
+```
+
+The element sends `DELETE <end-url>/<session_id>` with `keepalive: true`
+(`endFromUrl`) for: the older rooms after a successful re-mint (`remint`), every
+room on `pagehide` and when the tag is removed (`destroy`), and every room on
+`el.endSessions()` (`app`). On `pagehide` only a request that outlives the page
+arrives, so an `end` function should use `fetch` with `keepalive: true` or
+`navigator.sendBeacon`. `PlayerView` takes the same as an `endSession` option
+and exposes `openSessions` and `endSessions()`.
+
+### Sound for the page's own media
+
+`soundAllowedWithoutTap()` (a silent-clip probe) and `whenSoundAllowed()`
+(resolves on the next tap or key press on the page) are for the page's **own**
+media. Don't add `autostart` from them: on a phone the player's frame unlocks
+sound only with a tap inside it, so the opener would play muted. An element
+stacked over the iframe already gets its own clicks, so there is no
+tap-through helper here.

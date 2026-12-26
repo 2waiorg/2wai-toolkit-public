@@ -183,13 +183,31 @@ Content-Type: application/json
 
 ## 3. Brain SSE (alternative for text-only or hybrid UX) — `POST /chat/stream`
 
-When you need streaming text **without** the full audio+video pipeline, hit the brain directly. Returns Server-Sent Events.
+When you need streaming text **without** the full audio+video pipeline, call the brain. Returns Server-Sent Events.
 
 ### Endpoint
-- Default: `http://prod.brain.2wai.ai/chat/stream`
+- Primary: `https://prod.brain.2wai.ai/chat/stream` — **HTTPS required, X-API-Key required** since 2026-10-23
 - Per-avatar override (Jesus): `https://talk2jesus-web-test.wonderfulbush-5b7f9f48.westus2.azurecontainerapps.io/chat/stream`
 
-Brain URL per `vm-mirror/.../main_service/factories/llm/brain_llm.py:189-191`. The Jesus persona uses a separate Container App with theological-honesty guardrails and Anthropic Claude as primary LLM.
+### Authentication (required since 2026-10-23)
+
+The brain refuses keyless calls. Every request must carry a partner caller key:
+
+```
+X-API-Key: brn_live_...
+```
+
+Issue + rotate in the 2wai Avatar Studio under `/developers/brain-keys`. Keys are **server-side only** — never ship them in a browser bundle, mobile app binary, or any client that end-users can inspect. The brain CORS policy denies all browser origins by design.
+
+Call the brain from your own backend (mint proxy, Node service, Cloudflare Worker — anywhere the key stays private). See `apps/mint_proxy_examples/node/server.js` for the reference pattern (`BRAIN_MODE=direct`).
+
+### Three brain-source options (toolkit)
+
+- **BYO brain (Option 1):** your app's LLM; the brain is not called. Mint proxy runs `BRAIN_MODE=none`.
+- **Direct partner key (Option 2):** your backend calls `prod.brain.2wai.ai` with `X-API-Key`. This section's endpoint.
+- **Metered gateway brain (Option 3):** future — twai-api will expose `/v1/brain/chat` under `sk_` auth with usage metering.
+
+See <https://developers.2wai.ai/guides/brain-sources/> for the decision tree.
 
 ### Request
 

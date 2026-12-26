@@ -16,8 +16,11 @@
 ///      zero-arg closure (see `mint_helpers.dart`).
 ///   3. Callbacks became broadcast streams (`onSpeaking`, `onReady`,
 ///      `onReplyText`, etc). Plus one additive `onTranscript` stream
-///      on the fallback path.
-///   4. `send(text, {extra})` builds the envelope engine-side.
+///      on the fallback path, and (0.3.2) `onAgentState` and
+///      `onUserTranscript`.
+///   4. `send(text, {extra})` builds the envelope engine-side, and
+///      (0.3.2 parity) picks plain text or the envelope from the room's
+///      `TwaiApiChatContract` (see `envelope.dart`).
 ///   5. The audio pathway is delegated to `livekit_client`'s own
 ///      remote-audio auto-attach; the Flutter engine has no HTMLAudio
 ///      element, so there is no two-sink mode. Speaking events remain
@@ -42,20 +45,34 @@
 ///     (`sawProtocol`), and expression tags are stripped on BOTH paths
 ///     — the fallback does not go through the reducer, so it cannot
 ///     inherit the strip.
+///
+/// **`@twai/core` 0.3.2 parity** (avatar-player bcd7ef3, v152):
+///
+///   - A room is `ready` when its video is up AND its agent's
+///     `lk.agent.state` is `listening` / `thinking` / `speaking`, or
+///     [liveKitSendGrace] (1.2 s) after the video for an agent that never
+///     reports a state, whichever comes first. A state belongs to the
+///     agent that reported it. See [LiveKitEngineLifecycle].
+///   - `lk.transcription` streams are split: the user's own speech
+///     (our identity, or our track sid in `lk.transcribed_track_id`)
+///     goes to [LiveKitEngine.onUserTranscript] and never reaches the
+///     reply path; everything else stays on the fallback reply path.
 library;
 
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, ValueNotifier, visibleForTesting;
 import 'package:livekit_client/livekit_client.dart' as lk;
+import 'package:twai_avatar_sdk_core/twai_avatar_sdk_core.dart'
+    show TwaiApiChatContract;
 
 import 'envelope.dart';
 import 'engine_lifecycle.dart';
 import 'engine_types.dart';
 import 'session_data.dart';
 
-const String _topicChat = 'lk.chat';
 const String _topicTranscription = 'lk.transcription';
 const String _defaultAgentPrefix = 'livealman-agent-';
 
@@ -109,13 +126,53 @@ class LiveKitEngineOptions {
   /// throw; if it does, it is ignored.
   final void Function(Object err, String event)? onHandlerError;
 
+  /// Test seam: how the engine builds its room and makes the room calls
+  /// `livekit_client` implements as extension methods. Production code
+  /// leaves the default.
+  @visibleForTesting
+  final LiveKitEngineRoomBinding roomBinding;
+
   const LiveKitEngineOptions({
     required this.mint,
     required this.media,
     this.agentIdentityPrefix = _defaultAgentPrefix,
     this.keepTags,
     this.onHandlerError,
+    this.roomBinding = const LiveKitEngineRoomBinding(),
   });
+}
+
+/// The room calls [LiveKitEngine] makes, behind one seam so unit tests can
+/// drive the engine with a fake room. `registerTextStreamHandler`,
+/// `sendText` and `startAudio` are extension methods in `livekit_client`
+/// (dispatched statically), which a fake `lk.Room` cannot override; the
+/// rest of the room surface the engine uses is ordinary members.
+@visibleForTesting
+class LiveKitEngineRoomBinding {
+  const LiveKitEngineRoomBinding();
+
+  lk.Room createRoom() => lk.Room(
+        // adaptiveStream / dynacast: false — see library doc for why.
+        roomOptions: const lk.RoomOptions(
+          adaptiveStream: false,
+          dynacast: false,
+        ),
+      );
+
+  void registerTextStreamHandler(
+    lk.Room room,
+    String topic,
+    lk.TextStreamHandler handler,
+  ) =>
+      room.registerTextStreamHandler(topic, handler);
+
+  Future<void> sendText(lk.Room room, String text,
+      {required String topic}) async {
+    final opts = lk.SendTextOptions()..topic = topic;
+    await room.localParticipant?.sendText(text, options: opts);
+  }
+
+  Future<void> startAudio(lk.Room room) => room.startAudio();
 }
 
 /// One avatar chat session over a LiveKit room.
@@ -131,6 +188,7 @@ class LiveKitEngine {
   final ValueNotifier<EngineState> _state =
       ValueNotifier<EngineState>(EngineState.idle);
   String? _mintedRoom;
+  TwaiApiChatContract? _chat;
   final _tracks = <String, lk.RemoteTrack>{};
   late final LiveKitSessionDataDispatcher _sessionData;
   late final LiveKitEngineLifecycle _lifecycle;
@@ -143,6 +201,8 @@ class LiveKitEngine {
   final _replyComplete = StreamController<ReplyCompleteEvent>.broadcast();
   final _control = StreamController<ControlEvent>.broadcast();
   final _transcript = StreamController<TranscriptEvent>.broadcast();
+  final _userTranscript = StreamController<UserTranscriptEvent>.broadcast();
+  final _agentState = StreamController<AgentStateEvent>.broadcast();
   final _ended = StreamController<EndedEvent>.broadcast();
   final _notice = StreamController<NoticeEvent>.broadcast();
 
@@ -151,8 +211,10 @@ class LiveKitEngine {
   final bool Function() _keepTags;
   final Future<MintResult> Function() _mint;
   final void Function(Object err, String event) _onHandlerError;
+  final LiveKitEngineRoomBinding _rooms;
   LiveKitEngine(LiveKitEngineOptions options)
       : _media = options.media,
+        _rooms = options.roomBinding,
         _agentPrefix = options.agentIdentityPrefix,
         _keepTags = (() => options.keepTags?.call() ?? false),
         _mint = options.mint,
@@ -172,6 +234,8 @@ class LiveKitEngine {
           _safeEmit(_replyComplete, event, 'reply:complete'),
       onControl: (event) => _safeEmit(_control, event, 'control'),
       onTranscript: (event) => _safeEmit(_transcript, event, 'transcript'),
+      onUserTranscript: (event) =>
+          _safeEmit(_userTranscript, event, 'user:transcript'),
     );
     _lifecycle = LiveKitEngineLifecycle(
       isClosed: () => _closed,
@@ -180,6 +244,7 @@ class LiveKitEngine {
       onWarming: (event) => _safeEmit(_warming, event, 'warming'),
       onReady: (event) => _safeEmit(_ready$, event, 'ready'),
       onSpeaking: (event) => _safeEmit(_speaking, event, 'speaking'),
+      onAgentState: (event) => _safeEmit(_agentState, event, 'agent:state'),
     );
   }
 
@@ -190,8 +255,9 @@ class LiveKitEngine {
   /// "the agent is here, the renderer has not painted yet".
   ValueListenable<EngineState> get state => _state;
 
-  /// Convenience getter. `true` once the settle window has elapsed
-  /// and the room hasn't torn down. Deliberately does NOT gate on
+  /// Convenience getter. `true` once the room is ready (video up, and
+  /// the agent reported a started `lk.agent.state` or the settle window
+  /// elapsed) and the room hasn't torn down. Deliberately does NOT gate on
   /// `room.connectionState == connected` — that has flaked briefly
   /// under Flutter's client (single tick of `.reconnecting` between
   /// stable frames), causing `send()` to throw [SessionNotReady] even
@@ -209,6 +275,15 @@ class LiveKitEngine {
   /// the authoritative name only exists on the Room object.
   String? get roomName => _mintedRoom;
 
+  /// The agent's `lk.agent.state` (`initializing`, `listening`,
+  /// `thinking`, `speaking`, ...), or null before the agent is seen and
+  /// after teardown. Changes also fire [onAgentState].
+  String? get agentState => _lifecycle.agentState;
+
+  /// The chat contract this room was minted with
+  /// ([MintResultEnabled.chat]), or null.
+  TwaiApiChatContract? get chatContract => _chat;
+
   // ─── Streams ──────────────────────────────────────────────
   Stream<WarmingEvent> get onWarming => _warming.stream;
   Stream<ReadyEvent> get onReady => _ready$.stream;
@@ -217,7 +292,16 @@ class LiveKitEngine {
   Stream<ReplyTextEvent> get onReplyText => _replyText.stream;
   Stream<ReplyCompleteEvent> get onReplyComplete => _replyComplete.stream;
   Stream<ControlEvent> get onControl => _control.stream;
+
+  /// The agent's reply on the `lk.transcription` fallback path only.
   Stream<TranscriptEvent> get onTranscript => _transcript.stream;
+
+  /// The user's own speech as the agent transcribed it. Never on
+  /// [onTranscript] or the reply streams.
+  Stream<UserTranscriptEvent> get onUserTranscript => _userTranscript.stream;
+
+  /// `lk.agent.state` changes, on change only.
+  Stream<AgentStateEvent> get onAgentState => _agentState.stream;
   Stream<EndedEvent> get onEnded => _ended.stream;
   Stream<NoticeEvent> get onNotice => _notice.stream;
 
@@ -258,17 +342,12 @@ class LiveKitEngine {
     }
     final enabled = minted as MintResultEnabled;
     _mintedRoom = enabled.room;
+    _chat = enabled.chat;
     _safeEmit(_warming, WarmingEvent(room: enabled.room), 'warming');
     // state -> joining: from here until the agent is seen.
     _state.value = EngineState.joining;
 
-    final room = lk.Room(
-      // adaptiveStream / dynacast: false — see library doc for why.
-      roomOptions: const lk.RoomOptions(
-        adaptiveStream: false,
-        dynacast: false,
-      ),
-    );
+    final room = _rooms.createRoom();
     _room = room;
     final listener = room.createListener();
     _listener = listener;
@@ -293,7 +372,10 @@ class LiveKitEngine {
     }
     var alreadyPresent = false;
     for (final participant in room.remoteParticipants.values) {
-      if (_isAgent(participant)) alreadyPresent = true;
+      if (_isAgent(participant)) {
+        alreadyPresent = true;
+        _noteAgent(participant);
+      }
     }
     if (alreadyPresent) {
       _lifecycle.joined(
@@ -315,8 +397,37 @@ class LiveKitEngine {
   /// FIRST so the engine's own fields always win. A host cannot forge
   /// `request_id`, downgrade `v`, or substitute the text that the user
   /// actually typed.
-  Future<void> send(String text, {Map<String, Object?>? extra}) async {
+  ///
+  /// [avatarStateBlock] and [hostTools] ride the turn as
+  /// `avatar_state_block` / `host_tools`, the two per-turn fields
+  /// avatar-player sends (`stateBlockExtra()`). [hostTools] is the
+  /// partner app's actions; when the avatar takes one, the agent says so
+  /// on `2wai.control` ([onControl]).
+  ///
+  /// The wire shape follows the room's [chatContract]: plain text only
+  /// when the turn carries nothing but text and the room says
+  /// `format: text`; the v1 envelope otherwise (any extra field,
+  /// `json-v1`, `unknown`, or no contract). See `buildLiveKitChatPublish`.
+  ///
+  /// Throws [SessionNotReady] before the room is ready, and
+  /// [ArgumentError] for a [hostTools] list over the host's caps
+  /// (8 tools, 8000 chars of JSON).
+  Future<void> send(
+    String text, {
+    Map<String, Object?>? extra,
+    String? avatarStateBlock,
+    List<Map<String, Object?>>? hostTools,
+  }) async {
     if (_room == null || !isReady) throw const SessionNotReady();
+    // Built before any side effect, so a bad host_tools list throws with
+    // the turn state untouched.
+    final publish = buildLiveKitChatPublish(
+      text,
+      chat: _chat,
+      extra: extra,
+      avatarStateBlock: avatarStateBlock,
+      hostTools: hostTools,
+    );
     // A chat turn normally originates directly from a button click or Enter
     // keypress, so this is a reliable browser user-activation boundary. Start
     // audio before the first await; deferring it until after sendText would
@@ -324,10 +435,7 @@ class LiveKitEngine {
     // track muted. This is harmless for programmatic sends and native clients.
     unawaited(resumePlayback());
     _sessionData.beginTurn();
-    final envelope = buildLiveKitChatEnvelope(text, extra: extra);
-    final opts = lk.SendTextOptions()..topic = _topicChat;
-    await _room!.localParticipant
-        ?.sendText(jsonEncode(envelope), options: opts);
+    await _rooms.sendText(_room!, publish.payload, topic: publish.topic);
   }
 
   /// Unblock browser autoplay for the remote audio pipeline. Port of
@@ -348,7 +456,7 @@ class LiveKitEngine {
     final room = _room;
     if (_closed || room == null) return;
     try {
-      await room.startAudio();
+      await _rooms.startAudio(room);
     } catch (_) {
       // First call before a gesture returns rejected; the caller
       // should retry on the next gesture.
@@ -371,6 +479,7 @@ class LiveKitEngine {
     // that never got as far as building a room.
     _state.value = EngineState.ended;
     _mintedRoom = null;
+    _chat = null;
     _sessionData.reset();
     _tracks.clear();
   }
@@ -386,6 +495,8 @@ class LiveKitEngine {
     await _replyComplete.close();
     await _control.close();
     await _transcript.close();
+    await _userTranscript.close();
+    await _agentState.close();
     await _ended.close();
     await _notice.close();
     _state.dispose();
@@ -395,17 +506,44 @@ class LiveKitEngine {
 
   bool _isAgent(lk.Participant p) => p.identity.startsWith(_agentPrefix);
 
+  /// 0.3.2 `noteAgent`: read an agent's attributes the first time it is
+  /// seen, so a state it set before we joined counts.
+  void _noteAgent(lk.Participant participant) {
+    _lifecycle.noteAgent(
+      participant.identity,
+      Map<String, String>.of(participant.attributes),
+    );
+  }
+
+  /// Sids of every local track now. 0.3.2 also keeps every mic sid a call
+  /// published, so a final transcript that lands after the call's mic is
+  /// unpublished still reads as the user's; this engine has no call mode
+  /// yet, so the live publications are the whole set. Add the call's sids
+  /// here when call mode lands.
+  Iterable<String> _localTrackSids(lk.Room room) =>
+      room.localParticipant?.trackPublications.keys.toList() ??
+      const <String>[];
+
   void _wireEvents(lk.EventsListener<lk.RoomEvent> l, lk.Room room) {
-    room.registerTextStreamHandler(
+    _rooms.registerTextStreamHandler(
+      room,
       _topicTranscription,
       (lk.TextStreamReader reader, String participantIdentity) {
         final id = reader.info?.id;
         if (id == null) return;
         final chunks = reader.map((chunk) => utf8.decode(chunk.content));
-        unawaited(_sessionData.consumeFallbackTranscription(
+        // User or agent? livekit-agents publishes BOTH, the user's with
+        // our identity as sender or our mic track sid in
+        // `lk.transcribed_track_id`. Before 0.3.2 parity this handler
+        // dropped local-identity streams and read everything else as a
+        // reply. See LiveKitSessionDataDispatcher.consumeTranscription.
+        unawaited(_sessionData.consumeTranscription(
           id: id,
           participantIdentity: participantIdentity,
+          // Read live: a stream's trailer merges into info.attributes.
+          attributes: () => reader.info?.attributes ?? const {},
           localParticipantIdentity: room.localParticipant?.identity,
+          localTrackSids: _localTrackSids(room),
           chunks: chunks,
           isClosed: () => _closed,
         ));
@@ -414,6 +552,7 @@ class LiveKitEngine {
 
     l.on<lk.TrackSubscribedEvent>((e) {
       if (_closed || !_isAgent(e.participant)) return;
+      _noteAgent(e.participant);
       final track = e.track;
       // Only two track kinds matter: audio and video. Everything
       // else is ignored (as on Mason's engine).
@@ -455,8 +594,18 @@ class LiveKitEngine {
 
     l.on<lk.ParticipantConnectedEvent>((e) {
       if (_isAgent(e.participant)) {
+        _noteAgent(e.participant);
         _lifecycle.agentPresent(room.name ?? _mintedRoom ?? '');
       }
+    });
+    l.on<lk.ParticipantAttributesChanged>((e) {
+      if (_closed || _room != room || !_isAgent(e.participant)) return;
+      // The FULL attribute set off the participant, not just the delta:
+      // a removed key arrives in the delta as an empty string (0.3.2).
+      _lifecycle.agentAttributesChanged(
+        e.participant.identity,
+        Map<String, String>.of(e.participant.attributes),
+      );
     });
     l.on<lk.ParticipantDisconnectedEvent>((e) {
       if (!_isAgent(e.participant) || _closed || _room != room) return;
@@ -498,6 +647,7 @@ class LiveKitEngine {
     // state -> ended: teardown has begun; the session is not reusable.
     _state.value = EngineState.ended;
     _mintedRoom = null;
+    _chat = null;
     _sessionData.reset();
     _tracks.clear();
     _media.videoSlot.value = null;

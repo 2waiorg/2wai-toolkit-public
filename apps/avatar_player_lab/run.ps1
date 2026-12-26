@@ -3,9 +3,12 @@
 # Usage:
 #   .\run.ps1                    # web + local mint proxy auto-started (Mila / Dr. Alman work)
 #   .\run.ps1 -Dev               # + dev-mode panels unlocked
-#   .\run.ps1 -Android           # Pixel 5a (proxy still starts on this PC for Android to hit)
+#   .\run.ps1 -Android           # Android device (proxy still starts on this PC for Android to hit)
 #   .\run.ps1 -Android -Dev      # both
-#   .\run.ps1 -Shared            # force shared toolkit-demo key (skip Key Vault)
+#   .\run.ps1 -Shared            # use TWAI_SK directly (skip Get-PersonalKey)
+#
+# Android: set $env:ANDROID_DEVICE_ID (see `flutter devices`) to pick a device;
+# unset, flutter picks the connected one.
 #   .\run.ps1 -NoProxy           # skip proxy startup (Mila / Dr. Alman won't render)
 
 param(
@@ -70,7 +73,7 @@ if ($Shared) {
   $personal = Get-PersonalKey
   if ($personal) {
     $key = $personal
-    $source = 'personal (Key Vault)'
+    $source = 'personal (Get-PersonalKey)'
   } else {
     $key = $SHARED_KEY
     $source = 'shared (fallback)'
@@ -145,9 +148,11 @@ Write-Host "===== PHASE 3: launch flutter =====" -ForegroundColor Magenta
 # ---- Assemble flutter args ----
 $flutterArgs = New-Object System.Collections.ArrayList
 if ($Android) {
-  [void]$flutterArgs.Add('-d')
-  [void]$flutterArgs.Add('1A181JEG501702')
-  Write-Host "[target] Android (Pixel 5a)" -ForegroundColor Cyan
+  if ($env:ANDROID_DEVICE_ID) {
+    [void]$flutterArgs.Add('-d')
+    [void]$flutterArgs.Add($env:ANDROID_DEVICE_ID)
+  }
+  Write-Host "[target] Android ($env:ANDROID_DEVICE_ID)" -ForegroundColor Cyan
 } else {
   # Free the web port -- a prior flutter run often leaves the dev
   # server holding 5179, causing SocketException 10048 on relaunch.

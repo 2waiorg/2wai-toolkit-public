@@ -1,5 +1,5 @@
 name: twai_api_starter
-description: "Reference SDK app for the twai-api /v1/* wire on Transport 0 (LiveKit) with **BYO brain** (Option β). Split-plane mint-proxy pattern: zero sk_ in the browser; customer's brain calls /v1/sessions/:sid/speak directly with generated reply text."
+description: "SUPERSEDED (uses /speak, 409 on LiveKit). Reference SDK app for the twai-api /v1/* wire on Transport 0 (LiveKit) with **BYO brain** (Option β). Split-plane mint-proxy pattern: zero sk_ in the browser; customer's brain calls /v1/sessions/:sid/speak directly with generated reply text."
 publish_to: 'none'
 version: 0.2.0+1
 

@@ -1,3 +1,9 @@
+// SUPERSEDED (2026-12): `/v1/sessions/:sid/speak` returns 409
+// not_available_on_livekit on LiveKit sessions, so the echo/BYO-brain path below no
+// longer works. Use apps/hello_avatar (room chat via send()) or the
+// hosted player (TwaiPlayerView). Verbatim `lk.say` is alignment-plan
+// Phase 2.4. Kept for reference only; see this app's README.
+//
 // twai-api starter — REFERENCE APP for the 2wai Toolkit's Transport 0
 // (LiveKit) integration with **BYO brain** (Option β).
 //
@@ -33,7 +39,7 @@
 //   apps/enlighten   — T0 + streaming BYO-brain (Dr. Alman + Lumara pattern)
 //   apps/hello_avatar — T0 minimum-viable, agent-brain (Option α)
 //   apps/jesus       — T0 + brain override profile (talk2jesus-web-test)
-//   apps/mmm_demo    — T0 + primer + retail QR-scan flow
+//   mmm_demo         — T0 + primer + retail QR-scan flow (now 2waiorg/twai_home_shopping)
 //
 // ═══════════════════════════════════════════════════════════════════════
 // HOW TO RUN
@@ -188,6 +194,7 @@ class _HomeState extends State<_Home> {
         url: m.livekitUrl.toString(),
         token: m.participantToken,
         room: m.roomName,
+        chat: m.chat,
       );
     } on TwaiApiRateLimitedException catch (e) {
       throw t0.MintRateLimited(e.retryAfterSeconds ?? 60);

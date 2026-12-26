@@ -15,5 +15,5 @@ import 'speech_to_text/speech_to_text_transcriber.dart';
 ///   - Android: `<uses-permission android:name="android.permission.RECORD_AUDIO"/>`
 ///     in `AndroidManifest.xml`
 class DefaultTranscriber extends SpeechToTextTranscriber {
-  DefaultTranscriber({super.languageCode});
+  DefaultTranscriber({super.languageCode, super.preferOnDevice});
 }

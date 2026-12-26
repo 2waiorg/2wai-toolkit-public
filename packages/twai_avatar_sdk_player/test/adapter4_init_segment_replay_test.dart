@@ -7,6 +7,9 @@
 /// the init-segment replay fixes from commits 5bbbdbf / 69c5500
 /// ("lips move, no audio, second reply fine" symptom on Mila) —
 /// answer is yes; this test guards that answer from silent regression.
+// Exercises the retired mse-ws path on purpose (still supported for old
+// gateways and test doubles).
+// ignore_for_file: deprecated_member_use
 library;
 
 import 'dart:async';
