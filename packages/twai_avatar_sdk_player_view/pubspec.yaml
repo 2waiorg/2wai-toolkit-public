@@ -1,0 +1,34 @@
+name: twai_avatar_sdk_player_view
+description: >-
+  Hosts the live 2wai avatar player inside a Flutter app: an iframe on web,
+  the system WebView on iOS and Android. One player, updated in one place,
+  on every device. The app mints each room with its own Developer API key
+  (through its server) and passes the avatar, a context block that rides
+  every turn, and an optional opener. Protocol: the player's
+  `?embed=partner` mode (avatar-player src/partner/).
+version: 0.1.0
+publish_to: 'none'
+
+environment:
+  sdk: ^3.6.0
+  flutter: ">=3.24.0"
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Web: the iframe and postMessage.
+  web: ^1.1.0
+  # iOS and Android: the system WebView, with the platform packages for
+  # gestureless media playback and per-request microphone grants.
+  webview_flutter: ^4.10.0
+  webview_flutter_android: ^4.3.0
+  webview_flutter_wkwebview: ^3.18.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  # Tests only: TwaiPlayerMic is checked against the toolkit's real
+  # TwaiMicButton and Transcriber. Not a runtime dependency (see mic.dart).
+  twai_avatar_sdk:

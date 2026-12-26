@@ -22,13 +22,22 @@ Thumbs.db
 
 # Local secrets — read via --dart-define-from-file=.env
 .env
-.env.*
 !.env.example
-!.env.*.example
+
+# Generated platform folders inside apps (re-creatable via flutter create)
+# Keep android/, ios/, web/ committed — they include manifest/icon/HTML edits we own.
+
+# Node — apps/mint_proxy_examples/node ships as source; deps are installed
+# per-run via `npm install`. Keep package-lock.json for reproducibility.
+node_modules/
+*.bak
 
 # Explicit secret-type belt-and-braces (public repo safety net).
 # These should NEVER land in git; if one of these exists in the working
 # tree, something is wrong at the source — don't just untrack it.
+.env.*
+!.env.example
+!.env.*.example
 *.pem
 *.key
 *.pfx
@@ -45,11 +54,5 @@ serviceAccount*.json
 .aws/
 .azure/
 .gcloud/
-
-# Generated platform folders inside apps (re-creatable via flutter create)
-# Keep android/, ios/, web/ committed — they include manifest/icon/HTML edits we own.
-
-# Node — apps/mint_proxy_examples/node ships as source; deps are installed
-# per-run via `npm install`. Keep package-lock.json for reproducibility.
-node_modules/
-*.bak
+*.iml
+.idea/

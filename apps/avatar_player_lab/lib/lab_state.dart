@@ -121,7 +121,7 @@ class LabState extends ChangeNotifier {
   //
   // To activate: run the proxy in a second terminal —
   //   cd apps/mint_proxy_examples/node
-  //   $env:TWAI_SK = "sk_test_..."    # your developer-portal key
+  //   $env:TWAI_SK = "sk_test_..."
   //   node server.js
   // — then load the app. Mila renders. The run.ps1 launcher can start
   // this for you (see -Proxy flag).

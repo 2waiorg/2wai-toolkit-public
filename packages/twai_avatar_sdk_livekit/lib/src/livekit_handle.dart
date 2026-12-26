@@ -43,7 +43,7 @@ import 'livekit_video_sink.dart';
 /// Penthouse-side auto-behaviors (gestures / frames / progress / XP /
 /// state-block / record-reply) are all disabled — the twai-api gateway
 /// doesn't expose them and hitting them per turn would log 404s. Same
-/// discipline as [TwaiPlayerHandle.forApiSession].
+/// discipline as the (retired) `TwaiPlayerHandle.forApiSession`.
 /// !! Important: for LiveKit, the caller MUST pass a `config` with
 /// `resumeRecovery` set to something long (>= 30 minutes). The
 /// controller's watchdog fires at [PlayerConfig.resumeRecovery] when

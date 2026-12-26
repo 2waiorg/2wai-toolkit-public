@@ -60,6 +60,13 @@ class TwaiTransport0Player extends StatefulWidget {
   /// Fade duration for the speaking ↔ idle swap.
   final Duration fadeDuration;
 
+  /// How the live video fills the player: [BoxFit.contain] (default, whole
+  /// frame, bars where the aspect differs) or [BoxFit.cover] (fills the
+  /// player, trimming the frame's edges). Other values behave as contain.
+  /// Give the idle layer the same fit so the avatar doesn't jump in size
+  /// when speech starts.
+  final BoxFit fit;
+
   /// Identity prefix that marks a participant as the renderer agent.
   /// Defaults to `livealman-agent-`.
   final String agentIdentityPrefix;
@@ -77,7 +84,15 @@ class TwaiTransport0Player extends StatefulWidget {
   final void Function(ReplyTextEvent event)? onReplyText;
   final void Function(ReplyCompleteEvent event)? onReplyComplete;
   final void Function(ControlEvent event)? onControl;
+  /// The agent's reply on the `lk.transcription` fallback path only.
   final void Function(TranscriptEvent event)? onTranscript;
+
+  /// The user's own speech as the agent transcribed it (one caption per
+  /// `segmentId`, replaced on each event). Never on [onTranscript].
+  final void Function(UserTranscriptEvent event)? onUserTranscript;
+
+  /// The agent's `lk.agent.state`, on change.
+  final void Function(AgentStateEvent event)? onAgentState;
   final void Function(EndedEvent event)? onEnded;
   final void Function(NoticeEvent event)? onNotice;
 
@@ -122,6 +137,7 @@ class TwaiTransport0Player extends StatefulWidget {
     required this.mint,
     this.idleBuilder,
     this.fadeDuration = const Duration(milliseconds: 200),
+    this.fit = BoxFit.contain,
     this.agentIdentityPrefix = 'livealman-agent-',
     this.keepTags,
     this.autoConnect = true,
@@ -136,6 +152,8 @@ class TwaiTransport0Player extends StatefulWidget {
     this.onReplyComplete,
     this.onControl,
     this.onTranscript,
+    this.onUserTranscript,
+    this.onAgentState,
     this.onEnded,
     this.onNotice,
     this.greeting = const TwaiGreetingNone(),
@@ -330,6 +348,9 @@ class _TwaiTransport0PlayerState extends State<TwaiTransport0Player>
       _engine.onReplyComplete.listen((e) => widget.onReplyComplete?.call(e)),
       _engine.onControl.listen((e) => widget.onControl?.call(e)),
       _engine.onTranscript.listen((e) => widget.onTranscript?.call(e)),
+      _engine.onUserTranscript
+          .listen((e) => widget.onUserTranscript?.call(e)),
+      _engine.onAgentState.listen((e) => widget.onAgentState?.call(e)),
       _engine.onEnded.listen((e) => widget.onEnded?.call(e)),
       _engine.onNotice.listen((e) => widget.onNotice?.call(e)),
     ]);
@@ -372,7 +393,9 @@ class _TwaiTransport0PlayerState extends State<TwaiTransport0Player>
       // Mark BEFORE the send so a late second onReady (reconnect
       // mid-send) doesn't double-fire. Roll back on send failure.
       await store.markSent(resolved.scopeId);
-      // Delay to clear the engine's SEND_GRACE_MS window.
+      // Optional extra delay after ready. Since 0.3.2 parity `ready`
+      // already means the agent reported it has started (or the 1.2 s
+      // settle window elapsed for an agent that reports no state).
       if (resolved.sendAfterReady > Duration.zero) {
         final completer = Completer<void>();
         _greetingDispatchTimer?.cancel();
@@ -526,7 +549,7 @@ class _TwaiTransport0PlayerState extends State<TwaiTransport0Player>
                 if (track == null) return const SizedBox.expand();
                 return lk.VideoTrackRenderer(
                   track,
-                  fit: lk.VideoViewFit.contain,
+                  fit: widget.fit == BoxFit.cover ? lk.VideoViewFit.cover : lk.VideoViewFit.contain,
                   mirrorMode: lk.VideoViewMirrorMode.off,
                 );
               },

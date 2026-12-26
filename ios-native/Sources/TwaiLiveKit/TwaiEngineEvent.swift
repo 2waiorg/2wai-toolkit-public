@@ -5,7 +5,7 @@ import Foundation
 /// Mirrors the Dart engine's event ladder (`EngineState`, `SpeakingEvent`,
 /// `ReplyText` etc.) collapsed into one Swift enum. Consumers either listen
 /// to the whole stream via `AsyncSequence` or opt into specific-event
-/// SwiftUI modifiers on `TwaiPlayerView`.
+/// SwiftUI modifiers on `TwaiLiveKitView`.
 public enum TwaiEngineEvent: Sendable {
 
     // MARK: Lifecycle

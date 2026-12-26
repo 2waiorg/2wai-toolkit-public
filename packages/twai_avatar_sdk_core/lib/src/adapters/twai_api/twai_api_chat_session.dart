@@ -73,6 +73,14 @@ typedef TwaiStreamingBrainCallback = Future<String> Function(
   Future<void> Function(String sentence) speak,
 );
 
+/// **Retired.** This session mints over the `mse-ws` transport and
+/// drives `/speak`, both gone from the gateway: `connect` now fails with
+/// a [ChatSessionConnectException] whose cause is a
+/// [TwaiApiTransportRetiredException]. Use the LiveKit session
+/// (`package:twai_avatar_sdk_livekit`, minted with
+/// [TwaiApiRestClient.createLiveKitSession]).
+@Deprecated('mse-ws is retired (410 transport_retired). Use the LiveKit '
+    'session from twai_avatar_sdk_livekit with createLiveKitSession.')
 class TwaiApiChatSession implements ChatSession {
   /// Prefer this constructor when you already have a [TwaiApiRestClient]
   /// wired up (e.g. via `TwaiClient.apiSession()` or a customer proxy).

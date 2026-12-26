@@ -231,7 +231,7 @@ class _MintProxyFieldState extends State<_MintProxyField> {
               child: TextField(
                 controller: _ctrl,
                 decoration: const InputDecoration(
-                  hintText: 'https://your-server/apimila-api',
+                  hintText: 'https://your-server/mint-proxy',
                   hintStyle: TextStyle(color: LabColors.textMuted),
                 ),
                 style: const TextStyle(color: LabColors.text, fontSize: 13),

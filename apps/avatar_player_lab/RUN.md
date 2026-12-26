@@ -2,19 +2,17 @@
 
 TwaiPlayer capability exerciser. Every SDK knob as a live control. Boot maxed-out, dial back to bisect.
 
-Plan doc: [`docs/twai_player_capability_exerciser_plan.md`](../../docs/twai_player_capability_exerciser_plan.md).
-
 ## First-time setup
 
 ```powershell
-cd c:/Dev/2wai-toolkit
+cd 2wai-toolkit-public   # the repo root
 flutter pub get     # workspace-level, resolves this app + all packages
 ```
 
 ## Web (Chrome) — public mode (default)
 
 ```powershell
-cd c:/Dev/2wai-toolkit/apps/avatar_player_lab
+cd apps/avatar_player_lab
 flutter run -d chrome --web-port 5179
 ```
 
@@ -35,36 +33,29 @@ Dev mode surfaces the additional Phase-A/B panels (debug overlay, wire recorder,
 ## Android
 
 ```powershell
-flutter run -d 1A181JEG501702
+flutter run -d <android-device-id>   # see `flutter devices`
 ```
-
-(Pixel 5a per your setup.)
 
 ## Launch script — `run.ps1`
 
-One file, all the wiring. Handles the key fetch (personal Key Vault → shared toolkit-demo fallback), verifies before launching, hands `--dart-define=TWAI_SK` to `flutter run`.
+One file, all the wiring. Reads your key from `TWAI_SK`, verifies it before launching, hands `--dart-define=TWAI_SK` to `flutter run`.
 
 ```powershell
-cd C:\Dev\2wai-toolkit\apps\avatar_player_lab
+cd apps\avatar_player_lab
 
 .\run.ps1                  # web (Chrome), public mode
 .\run.ps1 -Dev             # web, dev-mode panels unlocked
-.\run.ps1 -Android         # Pixel 5a
-.\run.ps1 -Android -Dev    # Pixel 5a, dev-mode
-.\run.ps1 -Shared          # skip Key Vault, force shared key
+.\run.ps1 -Android         # Android device (set $env:ANDROID_DEVICE_ID to pick one)
+.\run.ps1 -Android -Dev    # Android device, dev-mode
 ```
 
 ### What it does
 
 1. Reads `TWAI_SK` from the shell env (set it to your `sk_test_...` key before running). The launcher is wired for a secret-store swap — see `Get-PersonalKey` in `run.ps1` if you want to pull from your own vault.
 2. Verifies the resolved key starts with `sk_` — bails with an error if not.
-4. Prints the SOURCE (personal / shared) + key PREFIX (first 12 chars) so you see what got used.
-5. `cd`s into the app dir (so you can launch from anywhere).
-6. Runs `flutter run` with `--dart-define=TWAI_SK=<key>` + optionally `--dart-define=DEV_MODE=1`.
-
-### Once Mason grants Key Vault access
-
-Nothing to change on your end. Next `.\run.ps1` will see the personal key succeed + print `SOURCE: personal (Key Vault)` instead of the shared fallback. Zero script edits.
+3. Prints the key SOURCE + PREFIX (first 12 chars) so you see what got used.
+4. `cd`s into the app dir (so you can launch from anywhere).
+5. Runs `flutter run` with `--dart-define=TWAI_SK=<key>` + optionally `--dart-define=DEV_MODE=1`.
 
 ### Or bypass the script entirely
 
@@ -82,13 +73,12 @@ flutter run -d chrome --web-port 5179 `
 - Adapter picker (leftmost tab) — 4 adapter rows + 5 seeded avatars
 - Sophi Summers (default) — plays end-to-end via penthouse-staging
 - Bella Vaunt — pipelines wired, should play
-- Drew Scott — placeholder pipeline (TODO: verify with Mason before demo)
 - Mila + Dr. Alman — visible in picker but transport wiring is P1 (twai-api credentials panel)
 - P1 panel stubs — Construction, Credentials, Methods, Streams, Idle, Immersive — each shows what knobs it will host
 
 ## Coming in P1–P5
 
-See the plan doc. P0 is the skeleton — panels are stubs with "KNOBS PLANNED" bullets, not live controls yet.
+P0 is the skeleton — panels are stubs with "KNOBS PLANNED" bullets, not live controls yet.
 
 ## Dev-mode long-press unlock
 

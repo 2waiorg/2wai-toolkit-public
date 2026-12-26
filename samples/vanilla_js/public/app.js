@@ -1,10 +1,9 @@
 /*
- * samples/vanilla_js — bit-for-bit copy of Mason's working flow.
- * Server-side (server.mjs) proxies /api/session|say|interrupt|end straight
- * through to Mason's apimila-demo backend at
- * https://staging.coreledgergroup.com/apimila-api/*.
- * Browser-side uses Mason's canonical player (ApiAvatarView from
- * @twai/player, bundled locally) with the session_token that comes back.
+ * samples/vanilla_js — canonical browser + Node mint-proxy pattern.
+ * Server-side (server.mjs) holds the sk_ and proxies /api/session|say|
+ * interrupt|end to https://api.2wai.ai/v1/*; browser-side uses Mason's
+ * canonical player (ApiAvatarView from @twai/player, bundled locally)
+ * with the session_token that comes back.
  */
 import { ApiAvatarView } from '/twai-player.js';
 
@@ -14,7 +13,7 @@ const textInput = document.getElementById('textInput');
 const sendBtn = document.getElementById('sendBtn');
 const stopBtn = document.getElementById('stopBtn');
 
-// 1. Mint a session via our server (which proxies Mason's /apimila-api/session).
+// 1. Mint a session via our server (which proxies to api.2wai.ai/v1/sessions).
 const sessionRes = await fetch('/api/session', { method: 'POST' });
 if (!sessionRes.ok) {
   statusBadge.textContent = 'could not start session';

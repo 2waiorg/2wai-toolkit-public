@@ -94,7 +94,7 @@ struct AvatarScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             // Avatar gets the lion's share of the screen and stays centred.
-            TwaiPlayerView(mint: mint, idleURL: URL(string: IDLE_URL))
+            TwaiLiveKitView(mint: mint, idleURL: URL(string: IDLE_URL))
                 .onReady { handle = $0 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
@@ -269,7 +269,7 @@ struct AvatarScreen: View {
         await sendWithWarmupRetry(text, speaker: "You")
     }
 
-    // Mint closure — the one function every TwaiPlayerView needs.
+    // Mint closure — the one function every TwaiLiveKitView needs.
     private func mint() async -> TwaiMintResult {
         do {
             let session = try await api.createSession(.init(

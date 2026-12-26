@@ -36,9 +36,12 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
-          # SDK constraint in every pubspec.yaml is `^3.6.0`. Pin here
-          # so a Flutter stable-channel rev bump can't silently move us.
-          flutter-version: '3.24.x'
+          # SDK constraint in every pubspec.yaml is `^3.6.0`, so Flutter
+          # must ship Dart >= 3.6 (3.24.x ships Dart 3.5 and fails the
+          # workspace pub get). Exact pin so a stable-channel rev bump
+          # can't silently move us. 3.44.0 resolves the whole
+          # workspace, apps included; verified 2026-11-20.
+          flutter-version: '3.44.0'
 
       - name: Workspace pub get
         run: flutter pub get
@@ -55,12 +58,12 @@ jobs:
         working-directory: packages/twai_avatar_sdk
         run: flutter test
 
-      - name: dart test — twai_avatar_sdk_local
-        working-directory: packages/twai_avatar_sdk_local
-        run: dart test
-
       - name: flutter test — twai_avatar_sdk_web_mse
         working-directory: packages/twai_avatar_sdk_web_mse
+        run: flutter test
+
+      - name: flutter test — twai_avatar_sdk_player_view
+        working-directory: packages/twai_avatar_sdk_player_view
         run: flutter test
 
   codec-check:

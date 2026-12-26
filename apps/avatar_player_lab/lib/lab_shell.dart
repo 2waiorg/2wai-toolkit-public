@@ -543,6 +543,7 @@ class _Stage extends StatelessWidget {
                 url: mint.livekitUrl.toString(),
                 token: mint.participantToken,
                 room: mint.roomName,
+                chat: mint.chat,
               );
             } on TwaiApiRateLimitedException catch (e) {
               throw t0.MintRateLimited(e.retryAfterSeconds ?? 60);
@@ -826,7 +827,8 @@ class _BrainModeChip extends StatelessWidget {
           'POSTs there; the reply streams back as sentence-chunked '
           'SSE and the SDK speaks each clause as it lands. Server-side '
           'BRAIN_URL must be set on your mint proxy (default: the 2wai '
-          'brain at http://20.221.72.255, persona: brian-alman).';
+          'brain at https://prod.brain.2wai.ai, persona: brian-alman — '
+          'requires X-API-Key since 2026-10-23).';
     } else {
       label = resolved.transport == AdapterTransport.directKey
           ? 'ECHO (direct)'

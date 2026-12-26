@@ -12,13 +12,14 @@ workspace:
   - packages/twai_avatar_sdk_player
   - packages/twai_avatar_sdk_web_mse
   - packages/twai_avatar_sdk_livekit
+  - packages/twai_avatar_sdk_player_view
+  # Public demos (apps/*)
   - apps/avatar_only_flutter
   - apps/avatar_player_lab
   - apps/embed
   - apps/hello_avatar
   - apps/twai_api_demo
   - apps/twai_api_starter
-
 # iOS receive-only audio — REVERTED to the Lumara-proven pin (local, 2026-09-08).
 #
 # livekit_client 2.9.0 introduced "engine-driven native lifecycle" AudioManager

@@ -1,6 +1,8 @@
 # mint_proxy_examples — run commands
 
-Server-side reference implementations of the customer mint proxy for Adapter-4 Flutter apps. Pick one language; all three listen on `http://localhost:8787`.
+Server-side reference implementations of the customer mint proxy. Pick one
+language; all three listen on `http://localhost:8787` by default. See
+[README.md](README.md) for what each route accepts.
 
 ## Node (recommended for local dev)
 
@@ -8,14 +10,16 @@ Server-side reference implementations of the customer mint proxy for Adapter-4 F
 # One-time
 cd apps\mint_proxy_examples\node
 npm install
+copy .env.example .env   # set SK_KEY, ALLOWED_AVATAR_IDS, USER_ID_SALT
 
 # Run
-$env:SK_KEY = "sk_test_..."
 node server.js
 # → [mint-proxy] listening on http://localhost:8787
 ```
 
-Serves `/v1/sessions*`, `/v1/sessions/{sid}/speak`, `/v1/sessions/{sid}/interrupt`, `DELETE /v1/sessions/{sid}`, plus `/brain` and `/brain/stream` for Enlighten's streaming brain path.
+This serves `POST /v1/sessions`, `DELETE /v1/sessions/{sid}`,
+`GET /v1/avatars/{owner}/{name}`, and `/brain` plus `/brain/stream` (per
+`BRAIN_MODE`).
 
 ## Python (FastAPI + uvicorn)
 
@@ -26,18 +30,18 @@ pip install -r requirements.txt
 
 # Run
 $env:SK_KEY = "sk_test_..."
+$env:ALLOWED_AVATAR_IDS = "avt_..."
+$env:USER_ID_SALT = "<long random string>"
 uvicorn server:app --port 8787
 ```
 
 ## Cloudflare Worker
 
 ```powershell
-# One-time
 cd apps\mint_proxy_examples\cloudflare_worker
-npm install
-
-# Run (local dev)
-wrangler dev
+# set ALLOWED_AVATAR_IDS in wrangler.toml, then:
+wrangler secret put SK_KEY
+wrangler secret put USER_ID_SALT
+wrangler dev      # local (reads secrets from a .dev.vars file, not `secret put`)
+wrangler deploy   # deploy
 ```
-
-Deploy: `wrangler deploy` — set `SK_KEY` as a Worker secret in the Cloudflare dashboard.

@@ -17,6 +17,9 @@ library;
 // Reuse the reducer's terminal-kind enum from the existing (soon to be
 // orphaned) LiveKit code — same protocol, same values, same 26
 // conformance scenarios that guard it.
+import 'package:twai_avatar_sdk_core/twai_avatar_sdk_core.dart'
+    show TwaiApiChatContract, TwaiApiLiveKitMint;
+
 import '../reply_stream.dart' show ReplyTerminalKind;
 export '../reply_stream.dart' show ReplyTerminalKind;
 
@@ -31,11 +34,31 @@ class MintResultEnabled extends MintResult {
   final String token;
   final String room;
 
+  /// How to talk to the agent in this room: the gateway mint's `chat`
+  /// object ([TwaiApiLiveKitMint.chat]). Decides whether
+  /// [LiveKitEngine.send] publishes plain text or the v1 envelope, and on
+  /// which topic. Null (a host token endpoint with no contract, or an
+  /// older gateway) behaves as `format: unknown`: the envelope on
+  /// `lk.chat`, which is what every Transport 0 room took before the
+  /// contract existed.
+  final TwaiApiChatContract? chat;
+
   const MintResultEnabled({
     required this.url,
     required this.token,
     required this.room,
+    this.chat,
   });
+
+  /// The room a `POST /v1/sessions` LiveKit mint names, chat contract
+  /// included.
+  factory MintResultEnabled.fromTwaiApiMint(TwaiApiLiveKitMint mint) =>
+      MintResultEnabled(
+        url: mint.livekitUrl.toString(),
+        token: mint.participantToken,
+        room: mint.roomName,
+        chat: mint.chat,
+      );
 }
 
 class MintResultDisabled extends MintResult {
@@ -48,7 +71,9 @@ class MintResultDisabled extends MintResult {
 /// - `minting`: host's mint closure in flight.
 /// - `joining`: from `warming` event fire until the agent is seen.
 /// - `warming`: agent here, renderer has not painted yet.
-/// - `ready`: settle window elapsed with the room still live.
+/// - `ready`: video up, and the agent reported a started
+///   `lk.agent.state` (or, for an agent that never reports one, the
+///   settle window elapsed) with the room still live.
 /// - `ended`: teardown has begun; the session is not reusable.
 enum EngineState { idle, minting, joining, warming, ready, ended }
 
@@ -96,6 +121,10 @@ class ControlEvent {
   const ControlEvent({required this.event});
 }
 
+/// The AGENT's reply arriving on the `lk.transcription` fallback path, and
+/// nothing else (`transcript` in `@twai/core` 0.3.2). The user's own speech
+/// is [UserTranscriptEvent]; a reply delivered over `2wai.reply` emits
+/// reply events and no [TranscriptEvent].
 class TranscriptEvent {
   final String participant;
   final String text;
@@ -104,6 +133,41 @@ class TranscriptEvent {
     required this.participant,
     required this.text,
     required this.finalChunk,
+  });
+}
+
+/// The agent's `lk.agent.state` changed (`agent:state` in `@twai/core`
+/// 0.3.2). Emitted on change only. Values are livekit-agents' own:
+/// `initializing`, `listening`, `thinking`, `speaking`, and whatever a
+/// newer agent adds.
+class AgentStateEvent {
+  final String state;
+  const AgentStateEvent({required this.state});
+}
+
+/// The USER's own speech, transcribed by the agent (`user:transcript` in
+/// `@twai/core` 0.3.2).
+///
+/// livekit-agents publishes user transcripts on `lk.transcription` as
+/// non-delta streams: each stream carries the segment's full text so far,
+/// so this fires once per stream, at its end, with the whole text. The
+/// last stream of a segment has [isFinal] true. A host renders one caption
+/// per [segmentId] and replaces its text on every event.
+///
+/// Never mixed into [TranscriptEvent], which stays the agent's words on the
+/// fallback reply path only.
+class UserTranscriptEvent {
+  /// `lk.segment_id`, or the stream id when the agent sent none.
+  final String segmentId;
+  final String text;
+
+  /// `lk.transcription_final` == "true".
+  final bool isFinal;
+
+  const UserTranscriptEvent({
+    required this.segmentId,
+    required this.text,
+    required this.isFinal,
   });
 }
 

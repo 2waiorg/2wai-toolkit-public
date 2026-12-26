@@ -16,10 +16,10 @@ import 'gen_admin_types.dart';
 /// final creator = TwaiAvatarCreator(env: TwaiEnvironment.twaiStaging);
 ///
 /// // Sign-in (OTP)
-/// await creator.requestOtp('mason@2wai.ai');
+/// await creator.requestOtp('you@example.com');
 /// // ... user reads email, enters code ...
 /// await creator.verifyAndSignIn(
-///   email: 'mason@2wai.ai',
+///   email: 'you@example.com',
 ///   code: '123456',
 /// );
 ///

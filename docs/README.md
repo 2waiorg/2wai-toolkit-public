@@ -1,8 +1,6 @@
 # docs/
 
-Public developer references for the 2wai Avatar Toolkit. Anything a developer who's been granted access to this repo needs to read to integrate against the toolkit.
-
-Internal planning docs, pitch material, session handoffs, and design iterations live under [`internal/`](internal/).
+Public developer references for the 2wai Avatar Toolkit. What a developer needs to read to integrate against the toolkit. Start with the dev docs at [developers.2wai.ai](https://developers.2wai.ai/); these are the longer references behind them.
 
 ## Contents
 

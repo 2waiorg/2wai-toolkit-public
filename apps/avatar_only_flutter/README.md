@@ -1,5 +1,12 @@
 # candy_demo — Flutter twin of `apimila-demo`
 
+> **Superseded (2026-12).** This app sends replies with `POST /v1/sessions/:sid/speak`. The gateway answers `409 not_available_on_livekit` on LiveKit sessions, which is every session since 2026-11-20, so the brain-callback round trip no longer works. Kept for reference only.
+>
+> Use instead:
+> - **Server-owned brain:** [`hello_avatar/`](../hello_avatar/) sends turns on the room chat topic with `TwaiTransport0Player.send()`.
+> - **Hosted player:** `TwaiPlayerView` (`packages/twai_avatar_sdk_player_view`) or `<twai-player>`. See the [toolkit README](../../README.md).
+> - **Exact text from your own brain:** the mint takes `verbatim: true` and speaks on `lk.say`. The SDK doesn't support it yet (alignment plan Phase 2.4). It needs the avatar enabled on the 2wai side. See developers.2wai.ai *Bring your own brain*.
+
 Transport 0 (LiveKit) via twai-api `/v1/*` + mint-proxy + BYO-brain callback + Mila. Flutter equivalent of [`c:\Dev\apimila-demo`](../../../../apimila-demo/) (Mason's Python + vanilla-JS customer-server reference), ~10 lines of Dart replacing ~150 lines of hand-rolled JS. Includes push-to-talk mic via `TwaiMicButton` + `DefaultTranscriber`.
 
 > **INTERNAL VALIDATION artifact for the SDK — NOT a customer pitch tool.**

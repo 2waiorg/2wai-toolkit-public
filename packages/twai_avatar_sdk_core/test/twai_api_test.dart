@@ -73,9 +73,12 @@ void main() {
       expect(captured.url.toString(), 'https://api.example.test/v1/sessions');
       expect(captured.headers['authorization'], 'Bearer sk_test_xyz');
       expect(captured.headers['content-type'], 'application/json');
+      // `transport: mse-ws` is explicit so the gateway refuses it (410)
+      // instead of defaulting to livekit and minting an unplayable session.
       expect(jsonDecode(captured.body), {
         'avatar_id': 'avt_x',
         'mode': 'video',
+        'transport': 'mse-ws',
         'voice_id': 'vc_y',
       });
       expect(mint.sessionId, 'sess_1');

@@ -147,6 +147,13 @@ class TwaiClient {
   /// the avatar should speak (via `POST /v1/sessions/{sid}/speak`).
   /// When omitted, the avatar echoes the sent text verbatim — useful
   /// for demos, scripted tours, and TTS-endpoint-style integrations.
+  ///
+  /// **Retired**: the session this returns mints over `mse-ws`, which the
+  /// gateway answers with 410 `transport_retired`. Mint a LiveKit session
+  /// with `TwaiApiRestClient.createLiveKitSession` instead.
+  @Deprecated('mse-ws is retired (410 transport_retired). Use '
+      'TwaiApiRestClient.createLiveKitSession + twai_avatar_sdk_livekit.')
+  // ignore: deprecated_member_use_from_same_package
   TwaiApiChatSession apiSession({
     TwaiBrainCallback? brain,
     TwaiStreamingBrainCallback? streamingBrain,

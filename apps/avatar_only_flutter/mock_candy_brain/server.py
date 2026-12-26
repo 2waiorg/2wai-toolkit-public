@@ -1,4 +1,7 @@
-"""Mock Candy brain — a stand-in for whatever LLM Candy plugs in.
+"""SUPERSEDED (2026-12): the SDK side of this round trip posts to
+`/speak`, which returns 409 on LiveKit sessions. See ../README.md.
+
+Mock Candy brain — a stand-in for whatever LLM Candy plugs in.
 
 The SDK's `brain:` callback POSTs `{"text": userText}` here; this
 service returns `{"reply": someReply}` and the SDK ships the reply to

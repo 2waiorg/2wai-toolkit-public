@@ -17,7 +17,7 @@ import TwaiLiveKit
 ///     @State private var handle: TwaiPlayerHandle?
 ///
 ///     var body: some View {
-///         TwaiPlayerView(mint: {
+///         TwaiLiveKitView(mint: {
 ///             // ... your mint closure, see TwaiMintClosure docs
 ///         })
 ///         .onReady { handle = $0 }
@@ -27,7 +27,7 @@ import TwaiLiveKit
 ///     }
 /// }
 /// ```
-public struct TwaiPlayerView: View {
+public struct TwaiLiveKitView: View {
 
     private let mint: TwaiMintClosure
     private let onReadyCallback: ((TwaiPlayerHandle) -> Void)?
@@ -154,10 +154,10 @@ public struct TwaiPlayerView: View {
 
 // MARK: - Modifiers
 
-extension TwaiPlayerView {
+extension TwaiLiveKitView {
     /// Grab a handle to the engine once it reaches `.ready`. Fires once.
-    public func onReady(_ callback: @escaping (TwaiPlayerHandle) -> Void) -> TwaiPlayerView {
-        return TwaiPlayerView(
+    public func onReady(_ callback: @escaping (TwaiPlayerHandle) -> Void) -> TwaiLiveKitView {
+        return TwaiLiveKitView(
             mint: self.mint,
             idleURL: self.idleURL,
             onReady: callback

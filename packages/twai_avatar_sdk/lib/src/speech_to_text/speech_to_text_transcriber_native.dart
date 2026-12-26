@@ -43,10 +43,21 @@ import '../transcriber.dart';
 /// [DefaultTranscriber] which picks this on native and
 /// [BrowserSpeechTranscriber] on web.
 class SpeechToTextTranscriber implements Transcriber {
-  SpeechToTextTranscriber({this.languageCode = 'en-US'});
+  SpeechToTextTranscriber({this.languageCode = 'en-US', this.preferOnDevice = false})
+      : _onDevice = preferOnDevice;
 
   /// BCP-47 locale (e.g. `'en-US'`). Passed to `listen()` per session.
   final String languageCode;
+
+  /// Recognize speech on the device when it can, so the audio never leaves the phone.
+  /// Default off. Where the device can't (iOS without on-device support, Android without
+  /// an on-device model), it falls back to the platform's normal recognizer: on iOS within
+  /// the same session, on Android from the next session on.
+  final bool preferOnDevice;
+
+  /// Whether the next session asks for on-device recognition; cleared on the first sign
+  /// that this device can't do it.
+  bool _onDevice;
 
   final _stt = stt.SpeechToText();
   final _transcripts = StreamController<TranscriptEvent>.broadcast();
@@ -78,6 +89,12 @@ class SpeechToTextTranscriber implements Transcriber {
     try {
       _initialized = await _stt.initialize(
         onError: (e) {
+          // Android reports a missing on-device model here, after listen() started.
+          if (_onDevice && _onDeviceUnavailable(e.errorMsg)) {
+            _onDevice = false;
+            debugPrint('[SpeechToTextTranscriber] on-device unavailable (${e.errorMsg}); '
+                'using the normal recognizer from the next session');
+          }
           _errors.add(_mapError(e.errorMsg));
         },
         onStatus: (_) {/* status hooks not used in V1 */},
@@ -103,8 +120,31 @@ class SpeechToTextTranscriber implements Transcriber {
     _lastText = '';
     _emittedFinal = false;
     _listening = true;
+    Object? failure;
     try {
-      await _stt.listen(
+      await _listen(onDevice: _onDevice);
+      return;
+    } catch (e) {
+      failure = e;
+    }
+    // iOS refuses on-device up front when the device can't do it: retry this same session
+    // with the normal recognizer, and stop asking for on-device.
+    if (_onDevice) {
+      _onDevice = false;
+      debugPrint('[SpeechToTextTranscriber] on-device refused ($failure); using the normal recognizer');
+      try {
+        await _listen(onDevice: false);
+        return;
+      } catch (e) {
+        failure = e;
+      }
+    }
+    _listening = false;
+    _errors.add(TranscriberError.other);
+    debugPrint('[SpeechToTextTranscriber] start threw: $failure');
+  }
+
+  Future<void> _listen({required bool onDevice}) => _stt.listen(
         onResult: (r) {
           _lastText = r.recognizedWords;
           if (r.finalResult) {
@@ -124,13 +164,15 @@ class SpeechToTextTranscriber implements Transcriber {
           cancelOnError: true,
           listenMode: stt.ListenMode.confirmation,
           localeId: languageCode,
+          onDevice: onDevice,
         ),
       );
-    } catch (e) {
-      _listening = false;
-      _errors.add(TranscriberError.other);
-      debugPrint('[SpeechToTextTranscriber] start threw: $e');
-    }
+
+  /// Android's "no on-device model for this language" (SpeechRecognizer
+  /// ERROR_LANGUAGE_NOT_SUPPORTED / ERROR_LANGUAGE_UNAVAILABLE) as speech_to_text names them.
+  static bool _onDeviceUnavailable(String msg) {
+    final lower = msg.toLowerCase();
+    return lower.contains('language_not_supported') || lower.contains('language_unavailable');
   }
 
   @override

@@ -5,8 +5,25 @@ compatibility_date = "2026-01-01"
 # Runtime vars. Override per-env with `wrangler.toml` env sections or
 # `wrangler deploy --var ALLOWED_ORIGIN=https://myapp.com`.
 [vars]
-UPSTREAM = "https://twai-api.purpleglacier-ffec85d8.westus2.azurecontainerapps.io"
+UPSTREAM = "https://api.2wai.ai"
 ALLOWED_ORIGIN = "*"
+# Required: the avatar ids this Worker may mint (comma list).
+ALLOWED_AVATAR_IDS = "avt_REPLACE_ME"
+ALLOW_VERBATIM = "false"
+MINT_RATE_LIMIT = "10"
+MINT_RATE_WINDOW_S = "60"
 
-# SK_KEY is a secret, not a var. Set via:
+# SK_KEY and USER_ID_SALT are secrets, not vars. Set via:
 #   wrangler secret put SK_KEY
+#   wrangler secret put USER_ID_SALT
+
+# Optional: a real per-IP limit across isolates (Workers Rate Limiting).
+# When bound, it replaces the in-memory limiter and MINT_RATE_LIMIT.
+# Keep MINT_RATE_WINDOW_S equal to `period` so retry-after is right.
+# [[ratelimits]]
+# name = "MINT_LIMITER"
+# namespace_id = "1001"
+#
+#   [ratelimits.simple]
+#   limit = 10
+#   period = 60

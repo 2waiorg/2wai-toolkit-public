@@ -58,6 +58,14 @@ t0.TwaiTransport0Player(
 - **`_closeRoom` sets `_closed = true` BEFORE `room.disconnect()`.** The room's own `Disconnected` handler must find the session already closed and not re-enter.
 - **Reply protocol supersedes fallback transcription.** `sawProtocol` latch prevents double-publishing when both channels fire.
 
+## `@twai/core` 0.3.2 parity
+
+The engine follows the one avatar-player ships (`vendor/twai-core-0.3.2.tgz`):
+
+- **Ready when the agent says so.** A room is `ready` once its video is up and its agent's `lk.agent.state` is `listening`, `thinking` or `speaking`. An agent that never reports a state is ready 1.2 s after the video, as before. `engine.agentState` / `onAgentState` expose the state.
+- **Chat contract.** Pass the mint's `chat` (`MintResultEnabled.fromTwaiApiMint(mint)`, or `chat: mint.chat`). `send()` publishes plain text only when the turn is text alone and the room says `format: text`. It sends the v1 envelope when `avatarStateBlock:`, `hostTools:` or any `extra` field rides along, on `json-v1` and `unknown`, and when there is no contract.
+- **User vs agent transcripts.** `lk.transcription` streams from our identity, or tagged with our track sid in `lk.transcribed_track_id`, arrive on `onUserTranscript` (`segmentId`, `text`, `isFinal`) and never reach the reply path. `onTranscript` stays the agent's fallback reply.
+
 ## iOS pin
 
 `livekit_client 2.8.1` + `flutter_webrtc 1.4.0` are load-bearing on iOS. Newer versions ship an "engine-driven native lifecycle" `AudioManager` that only activates the iOS `AVAudioSession` when a microphone track is published — since our avatars are receive-only, the engine never starts and remote audio decodes to silence. Full diagnosis: [`docs/livekit_ios_receive_only_audio.md`](../../docs/livekit_ios_receive_only_audio.md).

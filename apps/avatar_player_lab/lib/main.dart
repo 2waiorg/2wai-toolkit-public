@@ -14,7 +14,7 @@
 //   flutter clean && flutter pub get
 //   flutter run -d chrome --web-port 5179                    # public mode
 //   flutter run -d chrome --web-port 5179 --dart-define=DEV_MODE=1  # dev mode
-//   flutter run -d 1A181JEG501702                            # Pixel 5a
+//   flutter run -d <android-device-id>                            # Pixel 5a
 //
 // Alt on web: append ?dev=1 to the URL to enable dev mode without a rebuild.
 

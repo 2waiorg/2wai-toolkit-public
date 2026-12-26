@@ -210,7 +210,6 @@ Not the main integration target today. Historical MSE-era `MediaKitMseStreamSink
 | App | Lift for |
 |---|---|
 | [`apps/enlighten/lib/main.dart`](../apps/enlighten/lib/main.dart) | Canonical customer-shape T0 app — iPhone-verified reference |
-| [`apps/mmm_demo/lib/product_chat_screen.dart`](../apps/mmm_demo/lib/product_chat_screen.dart) | Lumara-shape reconnect discipline (`_reconnectToken`, `_pendingUserText`, `_engineReady` tracked separately from `_engine != null`, `_reconnect()` remount) |
 | [`apps/candy_demo/lib/main.dart`](../apps/candy_demo/lib/main.dart) | BYO-brain mint-proxy pattern (Option β) |
 | [`apps/hello_avatar/lib/main.dart`](../apps/hello_avatar/lib/main.dart) | Minimum-viable T0 embed — one screen, one player, one send |
 | [`apps/twai_api_demo/lib/main.dart`](../apps/twai_api_demo/lib/main.dart) | Raw wire, ZERO SDK deps — for understanding what the SDK abstracts |

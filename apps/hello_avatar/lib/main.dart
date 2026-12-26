@@ -2,12 +2,7 @@
 //
 // This file is the whole app. It's the minimum-viable-integration
 // reference — one screen, one TwaiTransport0Player, one send button.
-// Every line is load-bearing. Read this end-to-end before the deeper
-// customer-shape references:
-//   apps/enlighten/lib/main.dart  → full customer-shape (chat log,
-//                                    palette, status badge, error handling)
-//   apps/jesus/lib/main.dart       → verbose lifecycle logging
-//   apps/mmm_demo/lib/product_chat_screen.dart → primer + retail flow
+// Every line is load-bearing. Read this end-to-end first.
 //
 // Migrated from Adapter 1 (penthouse-staging MSE-over-WS) 2026-09-04
 // after ADR-049 retired MSE. Same shape as enlighten, stripped to the bone.
@@ -90,6 +85,7 @@ class _HomeState extends State<_Home> {
         url: m.livekitUrl.toString(),
         token: m.participantToken,
         room: m.roomName,
+        chat: m.chat,
       );
     } on TwaiApiRateLimitedException catch (e) {
       throw t0.MintRateLimited(e.retryAfterSeconds ?? 60);

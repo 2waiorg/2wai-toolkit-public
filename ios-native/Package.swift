@@ -7,7 +7,12 @@ import PackageDescription
 //
 // v0.1 scope: TwaiCore (REST + types + credentials + errors), TwaiLiveKit
 // (Transport 0 engine port of the Dart engine.dart), TwaiPlayer (SwiftUI
-// TwaiPlayerView + handle). Mic + full catalog hydrate are v0.2.
+// TwaiLiveKitView + handle). Mic + full catalog hydrate are v0.2.
+//
+// TwaiPlayerKit (2026-12): the hosted player. A WKWebView around the live
+// 2wai player in partner mode (https://player.2wai.ai/?embed=partner), the
+// Swift twin of the Flutter TwaiPlayerView. No LiveKit dependency: the
+// player page owns the room; the app only mints it.
 //
 // Device-verified on physical iPhone (greeting, audio, Q&A, idle).
 
@@ -22,6 +27,9 @@ let package = Package(
         .library(name: "TwaiPlayer", targets: ["TwaiPlayer"]),
         .library(name: "TwaiLiveKit", targets: ["TwaiLiveKit"]),
         .library(name: "TwaiCore", targets: ["TwaiCore"]),
+        // The hosted player (recommended): WKWebView + partner protocol host.
+        // Depends on nothing else in this package.
+        .library(name: "TwaiPlayerKit", targets: ["TwaiPlayerKit"]),
     ],
     dependencies: [
         // LiveKit Swift SDK — the Transport 0 wire. Pinned to 2.x minor to
@@ -65,6 +73,15 @@ let package = Package(
             path: "Sources/TwaiPlayer"
         ),
 
+        // TwaiPlayerKit — the hosted player. TwaiPartnerHost (the protocol
+        // state machine, Foundation only) + TwaiPlayerViewController (UIKit)
+        // + TwaiPlayerView (SwiftUI). Ports packages/twai_avatar_sdk_player_view.
+        .target(
+            name: "TwaiPlayerKit",
+            dependencies: [],
+            path: "Sources/TwaiPlayerKit"
+        ),
+
         // Tests — v0.1 covers TwaiCore (types + REST shape). Engine +
         // Player tests are v0.2 (need the twai-protocol Swift conformance
         // vectors landed first).
@@ -72,6 +89,16 @@ let package = Package(
             name: "TwaiCoreTests",
             dependencies: ["TwaiCore"],
             path: "Tests/TwaiCoreTests"
+        ),
+
+        // TwaiPartnerHost + TwaiPlayerNavigation are Foundation only (the
+        // UIKit/WebKit files are behind `#if canImport(UIKit)`). Run on an
+        // iOS simulator: the package's other targets use UIKit, so a plain
+        // macOS `swift test` of the whole package may not build.
+        .testTarget(
+            name: "TwaiPlayerKitTests",
+            dependencies: ["TwaiPlayerKit"],
+            path: "Tests/TwaiPlayerKitTests"
         ),
     ]
 )
