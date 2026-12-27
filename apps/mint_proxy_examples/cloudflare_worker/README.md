@@ -56,7 +56,7 @@ Cloudflare Access) and return `{ ok: true, userKey: <your user id> }`.
 ```toml
 [env.production.vars]
 ALLOWED_ORIGIN = "https://myapp.com"
-ALLOWED_AVATAR_IDS = "avt_..."
+ALLOWED_AVATAR_IDS = "gen-..."
 ```
 
 Then run `wrangler deploy --env production`.

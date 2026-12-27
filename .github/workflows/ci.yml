@@ -1,6 +1,6 @@
 name: ci
 
-# Two required jobs:
+# Three required jobs:
 #
 #   1. dart-tests       — every package with a test/ dir runs `dart test`.
 #                         The twai-protocol conformance runner
@@ -17,7 +17,13 @@ name: ci
 #                         setup and immediately caught two literals in
 #                         mse_live_sink_web.dart (2026-07-28).
 #
-# Both jobs fail the build on drift. No continue-on-error.
+#   3. web-component    — packages/twai_web_component_t0: `npm ci && npm test`
+#                         with no twai-web-sdk checkout next to the repo, the
+#                         way a public-repo developer has it. Proves the main
+#                         (<twai-player>) entry builds and loads with no @twai
+#                         dependency (fresh-developer dry run, 2026-12-26).
+#
+# All jobs fail the build on drift. No continue-on-error.
 
 on:
   push:
@@ -66,6 +72,10 @@ jobs:
         working-directory: packages/twai_avatar_sdk_player_view
         run: flutter test
 
+      - name: flutter analyze + test — hello_avatar
+        working-directory: apps/hello_avatar
+        run: flutter analyze && flutter test
+
   codec-check:
     name: codec-check (avc1 literal drift guard)
     runs-on: ubuntu-latest
@@ -82,3 +92,21 @@ jobs:
         # Golden = avc1.42C01F (baseline). Any other 42XXXX literal in
         # a .dart / .js / .ts / .json / .py file fails the build.
         run: node tools/codec-check.mjs packages/
+
+  web-component:
+    name: web component (<twai-player> entry, no twai-web-sdk)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: npm ci + npm test
+        working-directory: packages/twai_web_component_t0
+        run: |
+          test ! -e ../../../twai-web-sdk
+          npm ci
+          npm test

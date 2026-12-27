@@ -7,7 +7,7 @@ what the browser may send and the security checklist.
 
 ```
 pip install -r requirements.txt
-SK_KEY=sk_test_... ALLOWED_AVATAR_IDS=avt_... USER_ID_SALT=<random> \
+SK_KEY=sk_test_... ALLOWED_AVATAR_IDS=gen-... USER_ID_SALT=<random> \
   uvicorn server:app --host 0.0.0.0 --port 8787
 ```
 

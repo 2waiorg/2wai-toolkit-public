@@ -8,6 +8,7 @@
 //   avatar_id    one of ALLOWED_AVATAR_IDS (omitted → the first entry)
 //   session_key  opaque random per-visitor string; hashed with USER_ID_SALT
 //                into the brain user id (same key → same memory)
+//   sessionKey   the same, camelCase (the hosted player's name for it)
 //   user_id      legacy alias for session_key; hashed, never forwarded raw
 // Everything else is ignored. The upstream body is built here:
 //   { avatar_id, mode: 'video', transport: 'livekit', user_id?, verbatim? }
@@ -172,7 +173,7 @@ async function mint(request, env, cors) {
 
   // Built here, never copied from the browser.
   const upstreamBody = { avatar_id: avatarId, mode: 'video', transport: 'livekit' };
-  let key = auth.userKey ? String(auth.userKey) : (body.session_key ?? body.user_id);
+  let key = auth.userKey ? String(auth.userKey) : (body.session_key ?? body.sessionKey ?? body.user_id);
   if (typeof key !== 'string' || !SESSION_KEY_RE.test(key)) key = null;
   const userId = await deriveUserId(env.USER_ID_SALT, key);
   if (userId) upstreamBody.user_id = userId;

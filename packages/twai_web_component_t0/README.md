@@ -1,146 +1,71 @@
 # @2wai/web-component-t0
 
-**Transitional JS T0 (LiveKit) `<twai-avatar-t0>` custom element for the 2wai Avatar Toolkit.**
+**`<twai-player>`: the hosted 2wai avatar player as a custom element.**
 
-This package ships a drop-in JS/TS web-component that speaks the Transport 0 (LiveKit) wire against a mint proxy. It exists to give JS embedders a T0 shape *today*, while the upstream `@twai/web-component` (Mason's `2waiorg/twai-web-sdk`) is on its own release schedule — see [PR #3](https://github.com/2waiorg/twai-web-sdk/pull/3), which contains the same shape as an upstream proposal.
+`<twai-player>` shows the same player 2wai.ai, gen, the iOS app and the
+Flutter `TwaiPlayerView` use (`https://player.2wai.ai/?embed=partner`) in an
+iframe. Every player release (the flow-warp idle/talking transition, captions,
+the product card, host tools) reaches your page with no toolkit release. The
+full attribute and event list is at the top of
+[`src/twaiPlayer.ts`](src/twaiPlayer.ts).
 
-When PR #3 lands and `@twai/web-component` ships its T0 shape, **this package is deprecated** and consumers migrate. Wire, event names, and callable surface are byte-parallel to that PR — the migration is a rename, not a rewrite.
+The package's main entry has **no npm dependencies**. It is not published to
+npm: you build it from this folder and serve the output with your site.
 
-## Install
+## Build
 
-This package is not published to npm. It's consumed from within the 2wai-toolkit monorepo, or via a `file:` dep from a sibling project. It depends on `@twai/core` from `2waiorg/twai-web-sdk` at branch `feat/livekit-engine` — you need a sibling checkout of that repo (`../../twai-web-sdk/`).
-
-```jsonc
-// consumer package.json
-{
-  "dependencies": {
-    "@2wai/web-component-t0": "file:../../packages/twai_web_component_t0"
-  }
-}
+```bash
+git clone https://github.com/2waiorg/2wai-toolkit-public
+cd 2wai-toolkit-public/packages/twai_web_component_t0
+npm install        # TypeScript only
+npm run build      # writes dist/
+npm test           # optional: builds, then checks the entry and PlayerView in Node
 ```
 
-Build:
-
-```
-cd packages/twai_web_component_t0
-npm run build
-```
+Copy `dist/` into your site so it is served at `/vendor/twai_web_component_t0/`
+(or change the import path below to wherever you put it).
 
 ## Use
 
 ```html
-<script type="module">
-  import { defineTwaiAvatarT0 } from '@2wai/web-component-t0'
-  defineTwaiAvatarT0()   // registers <twai-avatar-t0>
-</script>
-
-<twai-avatar-t0
-  mint-url="https://mint.example.com/v1/sessions"
-  idle-url="https://cdn.example.com/idle.mp4"
-  stt-url="https://stt.example.com/transcribe"
-  autoconnect>
-</twai-avatar-t0>
+<twai-player id="avatar"
+             avatar-id="gen-..."
+             avatar-name="Cleopatra"
+             idle-url="https://.../idle.mp4"
+             mint-url="/api/twai/mint"
+             end-url="/api/twai/end"
+             style="display:block; width:360px; height:640px"></twai-player>
 
 <script type="module">
-  const el = document.querySelector('twai-avatar-t0')
-  el.addEventListener('twai-ready', () => el.send('Hello.'))
-  el.addEventListener('twai-reply', e => console.log(e.detail.text))
-  // First-gesture autoplay unlock:
-  document.addEventListener('click', () => el.resumePlayback(), { once: true })
+  import { defineTwaiPlayer } from '/vendor/twai_web_component_t0/index.js'
+  defineTwaiPlayer()   // registers <twai-player>; importing alone defines nothing
+
+  const el = document.getElementById('avatar')
+  el.addEventListener('twai-room-ready', e => console.log('room', e.detail.room))
+  el.addEventListener('twai-turn-done', () => console.log('reply text arrived'))
 </script>
 ```
 
-For host-side mint (custom auth, non-POST, dynamic body), set the JS property before `connect()`:
+- `avatar-id` is the `gen-...` id your server mints with. Look an avatar up
+  with `GET /v1/avatars/{owner}/{name}` (the catalog), which also returns its
+  `idle_url`.
+- Give the element a size. With none it is about 150 px tall.
+- Your page's server mints the room (`POST /v1/sessions` with your `sk_`), so
+  the key never reaches the browser. `mint-url` is POSTed to and must answer
+  with `livekit_url` / `participant_token` / `room_name` (the gateway's reply,
+  passed through) and `session_id`. The proxies in
+  [`apps/mint_proxy_examples`](../../apps/mint_proxy_examples/) do this:
+  point `mint-url` at `<proxy>/v1/sessions` and `end-url` at the same URL.
+  `mint-url` is POSTed with no body, so the proxy mints the first entry of
+  its `ALLOWED_AVATAR_IDS`.
+- Your page's origin must be on the player's `PARTNER_ORIGINS` allow list.
+  See [Partner origins](https://developers.2wai.ai/hosted-player/partner-origins/)
+  (a `localhost` origin for development needs to be listed too).
 
-```js
-import { mintResultFromFetch } from '@twai/core'
-const el = document.querySelector('twai-avatar-t0')
-el.mint = () => mintResultFromFetch(
-  fetch('/mint', { method: 'POST', body: JSON.stringify({ avatar_id: 'avt_...' }) })
-)
-await el.connect()
-```
-
-## Attributes
-
-| Attribute | Required | Default | Description |
-|---|---|---|---|
-| `mint-url` | one of `mint-url` / JS `mint` | — | URL POSTed to for a `MintResult` |
-| `idle-url` | no | — | Looping idle video |
-| `poster-url` | no | — | Poster image while idle loads |
-| `agent-identity-prefix` | no | `livealman-agent-` | Passed to engine |
-| `chat-encoding` | no | `envelope` | `envelope` or `text` |
-| `keep-tags` | no | absent | Presence keeps direction tags visible (admin review) |
-| `fade-ms` | no | `180` | Idle↔live crossfade duration |
-| `autoconnect` | no | absent | Connect on mount |
-| `stt-url` | no | absent | When set, renders a push-to-talk MIC button overlay; POSTs recorded audio to this endpoint. Composes [`@twai/mic`](https://github.com/2waiorg/twai-web-sdk/tree/main/packages/mic). |
-| `mic-auto-send` | no | (auto-send true) | `"false"` disables auto-send of transcripts after mic release |
-
-## Mic
-
-When `stt-url` is set the element renders a circular MIC overlay button bottom-right of the video. Push-to-talk gesture (pointerdown/up). Disabled while the avatar is speaking (hot-mic feedback mitigation). Auto-sends the transcript on release by default.
-
-Imperative API for hosts driving their own mic button:
-
-```js
-el.startMic()               // Promise<void>
-el.stopMic()                // Promise<string> — final transcript
-el.cancelMic()              // void — abort without transcribing
-```
-
-Endpoint contract (matches [`@twai/mic`](https://github.com/2waiorg/twai-web-sdk/tree/main/packages/mic) + [gen-2wai's `/api/gen/dictation/transcribe`](https://github.com/2waiorg/gen-2wai/blob/main/app/api/dictation.py)): `POST` multipart form-data with field `audio` (blob), response `{ "text": "..." }`.
-
-## Events
-
-| Event | Detail |
-|---|---|
-| `twai-warming` | `{ room }` |
-| `twai-ready` | `{ room }` |
-| `twai-speaking-start` | — |
-| `twai-speaking-stop` | — |
-| `twai-reply-start` | `{ replyId }` |
-| `twai-reply` | `{ replyId, text }` |
-| `twai-reply-complete` | `{ replyId, text, kind }` |
-| `twai-ended` | `{ cause }` |
-| `twai-notice` | `{ kind }` |
-| `twai-error` | `{ error }` |
-| `twai-mic-start` | — |
-| `twai-mic-stop` | — |
-| `twai-transcript` | `{ text }` |
-| `twai-mic-error` | `{ error }` |
-
-## Migration to upstream
-
-When Mason's `@twai/web-component` T0 shape ships:
-
-1. Change the import from `@2wai/web-component-t0` to `@twai/web-component/livekit`.
-2. Rename `defineTwaiAvatarT0` → `defineTwaiAvatarLiveKit`.
-3. Change the tag from `<twai-avatar-t0>` to `<twai-avatar-lk>` (or pass `'twai-avatar-t0'` to `defineTwaiAvatarLiveKit` to keep the toolkit tag).
-
-Nothing else changes — attributes, events, callable methods are identical.
-
-## `<twai-player>`: the hosted player (recommended)
-
-`defineTwaiPlayer()` registers `<twai-player>`, which shows the same player
-2wai.ai, gen, the iOS app and the Flutter `TwaiPlayerView` use
-(`https://player.2wai.ai/?embed=partner`) in an iframe. Every player release
-(the flow-warp idle/talking transition, captions, the product card, host tools)
-reaches the page with no toolkit release. It is a copy of twai-web-sdk's
-`PlayerView` / `<twai-player>` (2waiorg/twai-web-sdk#5); the full attribute and
-event list is at the top of `src/twaiPlayer.ts`.
-
-```js
-import { defineTwaiPlayer } from '@2wai/web-component-t0'
-defineTwaiPlayer()
-```
-```html
-<twai-player avatar-id="gen-…" avatar-name="Mila" idle-url="https://…/idle.mp4"
-             mint-url="/api/twai/mint" autostart></twai-player>
-```
-
-The page's server mints the room (`POST /v1/sessions` with your `sk_`), and the
-page's origin must be on the player's `PARTNER_ORIGINS` allow list.
-`<twai-avatar-t0>` still draws the video itself and cross-fades.
+Everything the main entry exports: `defineTwaiPlayer`, `TwaiPlayerElement`,
+`mintFromUrl`, `endFromUrl`, `PlayerView` (the same player without the tag),
+`MintRefused`, `DEFAULT_PLAYER_URL`, `cardJson`, the limits and checks below,
+and `soundAllowedWithoutTap` / `whenSoundAllowed`.
 
 ### Refused mints
 
@@ -199,3 +124,118 @@ media. Don't add `autostart` from them: on a phone the player's frame unlocks
 sound only with a tap inside it, so the opener would play muted. An element
 stacked over the iframe already gets its own clicks, so there is no
 tap-through helper here.
+
+## `<twai-avatar-t0>` (internal, needs twai-web-sdk)
+
+The package also holds `<twai-avatar-t0>`, a transitional T0 (LiveKit)
+element that draws the video itself and cross-fades from the idle loop. It is
+**not** in the main entry. It imports `@twai/core` and `@twai/mic` from
+`2waiorg/twai-web-sdk` (not public) and `livekit-client`, all three optional
+peer dependencies, so it has its own entry, `@2wai/web-component-t0/t0`
+(`dist/t0.js`), and its own build:
+
+```bash
+# needs a checkout of twai-web-sdk (branch feat/livekit-engine, built) at ../../../twai-web-sdk
+npm run setup:t0   # npm install --no-save of the two @twai packages + livekit-client
+npm run build:t0   # builds everything, including dist/t0.js
+```
+
+`npm install` with no arguments removes the `--no-save` packages again; run
+`setup:t0` after it. Use the hosted player above unless you need to draw the
+video yourself. When the upstream `@twai/web-component` (Mason's
+`2waiorg/twai-web-sdk`, [PR #3](https://github.com/2waiorg/twai-web-sdk/pull/3))
+ships its T0 shape, this element is deprecated; wire, event names and callable
+surface are byte-parallel to that PR, so the migration is a rename.
+
+### Use
+
+```html
+<script type="module">
+  import { defineTwaiAvatarT0 } from '@2wai/web-component-t0/t0'
+  defineTwaiAvatarT0()   // registers <twai-avatar-t0>
+</script>
+
+<twai-avatar-t0
+  mint-url="https://mint.example.com/v1/sessions"
+  idle-url="https://cdn.example.com/idle.mp4"
+  stt-url="https://stt.example.com/transcribe"
+  autoconnect>
+</twai-avatar-t0>
+
+<script type="module">
+  const el = document.querySelector('twai-avatar-t0')
+  el.addEventListener('twai-ready', () => el.send('Hello.'))
+  el.addEventListener('twai-reply', e => console.log(e.detail.text))
+  // First-gesture autoplay unlock:
+  document.addEventListener('click', () => el.resumePlayback(), { once: true })
+</script>
+```
+
+For host-side mint (custom auth, non-POST, dynamic body), set the JS property before `connect()`:
+
+```js
+import { mintResultFromFetch } from '@twai/core'
+const el = document.querySelector('twai-avatar-t0')
+el.mint = () => mintResultFromFetch(
+  fetch('/mint', { method: 'POST', body: JSON.stringify({ avatar_id: 'gen-...' }) })
+)
+await el.connect()
+```
+
+### Attributes
+
+| Attribute | Required | Default | Description |
+|---|---|---|---|
+| `mint-url` | one of `mint-url` / JS `mint` | — | URL POSTed to for a `MintResult` |
+| `idle-url` | no | — | Looping idle video |
+| `poster-url` | no | — | Poster image while idle loads |
+| `agent-identity-prefix` | no | `livealman-agent-` | Passed to engine |
+| `chat-encoding` | no | `envelope` | `envelope` or `text` |
+| `keep-tags` | no | absent | Presence keeps direction tags visible (admin review) |
+| `fade-ms` | no | `180` | Idle↔live crossfade duration |
+| `autoconnect` | no | absent | Connect on mount |
+| `stt-url` | no | absent | When set, renders a push-to-talk MIC button overlay; POSTs recorded audio to this endpoint. Composes [`@twai/mic`](https://github.com/2waiorg/twai-web-sdk/tree/main/packages/mic). |
+| `mic-auto-send` | no | (auto-send true) | `"false"` disables auto-send of transcripts after mic release |
+
+### Mic
+
+When `stt-url` is set the element renders a circular MIC overlay button bottom-right of the video. Push-to-talk gesture (pointerdown/up). Disabled while the avatar is speaking (hot-mic feedback mitigation). Auto-sends the transcript on release by default.
+
+Imperative API for hosts driving their own mic button:
+
+```js
+el.startMic()               // Promise<void>
+el.stopMic()                // Promise<string> — final transcript
+el.cancelMic()              // void — abort without transcribing
+```
+
+Endpoint contract (matches [`@twai/mic`](https://github.com/2waiorg/twai-web-sdk/tree/main/packages/mic) + [gen-2wai's `/api/gen/dictation/transcribe`](https://github.com/2waiorg/gen-2wai/blob/main/app/api/dictation.py)): `POST` multipart form-data with field `audio` (blob), response `{ "text": "..." }`.
+
+### Events
+
+| Event | Detail |
+|---|---|
+| `twai-warming` | `{ room }` |
+| `twai-ready` | `{ room }` |
+| `twai-speaking-start` | — |
+| `twai-speaking-stop` | — |
+| `twai-reply-start` | `{ replyId }` |
+| `twai-reply` | `{ replyId, text }` |
+| `twai-reply-complete` | `{ replyId, text, kind }` |
+| `twai-ended` | `{ cause }` |
+| `twai-notice` | `{ kind }` |
+| `twai-error` | `{ error }` |
+| `twai-mic-start` | — |
+| `twai-mic-stop` | — |
+| `twai-transcript` | `{ text }` |
+| `twai-mic-error` | `{ error }` |
+
+### Migration to upstream
+
+When Mason's `@twai/web-component` T0 shape ships:
+
+1. Change the import from `@2wai/web-component-t0/t0` to `@twai/web-component/livekit`.
+2. Rename `defineTwaiAvatarT0` → `defineTwaiAvatarLiveKit`.
+3. Change the tag from `<twai-avatar-t0>` to `<twai-avatar-lk>` (or pass `'twai-avatar-t0'` to `defineTwaiAvatarLiveKit` to keep the toolkit tag).
+
+Nothing else changes — attributes, events, callable methods are identical.

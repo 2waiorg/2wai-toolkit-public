@@ -8,6 +8,7 @@ What the browser may send to POST /v1/sessions (JSON, every field optional):
     avatar_id    one of ALLOWED_AVATAR_IDS (omitted -> the first entry)
     session_key  opaque random per-visitor string; hashed with USER_ID_SALT
                  into the brain user id (same key -> same memory)
+    sessionKey   the same, camelCase (the hosted player's name for it)
     user_id      legacy alias for session_key; hashed, never forwarded raw
 Everything else is ignored. The upstream body is built here:
     {avatar_id, mode: "video", transport: "livekit", user_id?, verbatim?}
@@ -170,10 +171,15 @@ async def authorize_request(request: Request) -> dict[str, Any]:
 # ════════════════════════════════════════════════════════════════════
 
 
+# The browser's brain key, first one present wins: snake_case, the hosted
+# player's camelCase, then the legacy user_id.
+_BRAIN_KEY_FIELDS = ("session_key", "sessionKey", "user_id")
+
+
 def _brain_key(auth: dict[str, Any], body: dict[str, Any]) -> str | None:
     if auth.get("user_key"):
         return str(auth["user_key"])
-    k = body.get("session_key", body.get("user_id"))
+    k = next((body[f] for f in _BRAIN_KEY_FIELDS if body.get(f) is not None), None)
     return k if isinstance(k, str) and SESSION_KEY_RE.match(k) else None
 
 

@@ -1,30 +1,18 @@
 /**
- * @2wai/web-component-t0 — the toolkit's transitional JS T0 (LiveKit)
- * <twai-avatar-t0> custom element.
+ * @2wai/web-component-t0, main entry: <twai-player>, the hosted 2wai player.
  *
- * No side effect on import. Consumers call `defineTwaiAvatarT0(tag?)` to
- * register the element — tag defaults to `<twai-avatar-t0>`.
+ * Self-contained: this entry and everything it imports have no npm
+ * dependencies, so a clone of the public repo builds and loads it with no
+ * other checkout. Register the tag with `defineTwaiPlayer(tag?)`; importing
+ * has no side effect.
  *
- * When Mason's upstream `@twai/web-component` ships its T0 shape (twai-web-sdk
- * PR #3 → sub-project 3), this package is deprecated and consumers migrate.
- * Wire, event names, and callable surface are byte-parallel to that PR so a
- * migration is a rename, not a rewrite.
+ * <twai-avatar-t0> (the element that draws the LiveKit video itself) is NOT
+ * exported here. It needs @twai/core and @twai/mic from twai-web-sdk and lives
+ * in the separate `@2wai/web-component-t0/t0` entry (src/t0.ts).
  */
-export {
-  TwaiAvatarT0Element,
-  defineTwaiAvatarT0,
-} from './twaiAvatar.js'
-export {
-  LiveKitAvatarView,
-} from './livekitView.js'
-export type {
-  LiveKitAvatarViewOptions,
-  LiveKitAvatarViewCallbacks,
-  MintClosure,
-} from './livekitView.js'
 
-// The hosted 2wai player (recommended): <twai-player>, the same player 2wai.ai
-// uses, in an iframe. Register with defineTwaiPlayer(tag?).
+// The hosted 2wai player: <twai-player>, the same player 2wai.ai uses, in an
+// iframe.
 export { TwaiPlayerElement, defineTwaiPlayer, mintFromUrl, endFromUrl } from './twaiPlayer.js'
 export { PlayerView, MintRefused, DEFAULT_PLAYER_URL, cardJson } from './playerView.js'
 export {
