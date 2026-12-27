@@ -8,7 +8,7 @@ compatibility_date = "2026-01-01"
 UPSTREAM = "https://api.2wai.ai"
 ALLOWED_ORIGIN = "*"
 # Required: the avatar ids this Worker may mint (comma list).
-ALLOWED_AVATAR_IDS = "avt_REPLACE_ME"
+ALLOWED_AVATAR_IDS = "gen-REPLACE_ME"
 ALLOW_VERBATIM = "false"
 MINT_RATE_LIMIT = "10"
 MINT_RATE_WINDOW_S = "60"

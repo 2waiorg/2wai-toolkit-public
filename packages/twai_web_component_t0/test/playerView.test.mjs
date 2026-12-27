@@ -22,7 +22,7 @@ beforeEach(() => {
   }
 })
 
-// The modules under test, not index.js: that one also loads the LiveKit view.
+// The modules under test (entry.test.mjs covers index.js itself).
 // twaiPlayer.js defines a custom element, so it needs an HTMLElement to extend.
 globalThis.HTMLElement ??= class {}
 const { PlayerView, MintRefused } = await import('../dist/playerView.js')

@@ -1,0 +1,11 @@
+{
+  "//": "Everything, including <twai-avatar-t0> (src/t0.ts), which needs @twai/core, @twai/mic and livekit-client installed: npm run setup:t0 first.",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./dist/.t0.tsbuildinfo"
+  },
+  "files": [],
+  "include": [
+    "src"
+  ]
+}

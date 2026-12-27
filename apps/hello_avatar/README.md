@@ -15,27 +15,47 @@ What's NOT here: reconnect discipline, chat log, status badge, styled UI, error 
 
 ## Running
 
-Two shells: mint proxy in one, `flutter run` in the other.
+You need an `sk_test_...` key from the developer portal and the `gen-...` id of
+an avatar it can mint. Three steps, in this order.
+
+**1. Look up the avatar** in the catalog (here `2wai/cleopatra`). Note its
+`avatar_id` (`gen-` plus 26 letters and digits) and `idle_url`:
 
 ```bash
-# 1. Mint proxy (once, leave running)
-SK_KEY=sk_... node apps/mint_proxy_examples/node/server.js
+curl https://api.2wai.ai/v1/avatars/2wai/cleopatra \
+  -H "Authorization: Bearer sk_..."
+```
 
-# 2. Frontend
+**2. Start the mint proxy** (leave it running). It refuses to start without
+`SK_KEY` and `ALLOWED_AVATAR_IDS`, and it only mints the ids in that list:
+
+```bash
+cd apps/mint_proxy_examples/node
+cp .env.example .env    # set SK_KEY=sk_test_... and ALLOWED_AVATAR_IDS=gen-...
+npm install
+node server.js          # http://localhost:8787
+```
+
+**3. Run the app** with the same id. `AVATAR_ID` is required: without it the
+app shows how to set it and mints nothing.
+
+```bash
 cd apps/hello_avatar
-flutter run -d chrome                         # web
-flutter run -d <device-id>                    # Android / iOS
+flutter run -d chrome --dart-define=AVATAR_ID=gen-... --dart-define=IDLE_URL=https://...
+flutter run -d <device-id> --dart-define=AVATAR_ID=gen-...      # iOS
 ```
 
-## Config overrides (dart-define)
+The app ends its session (`DELETE /v1/sessions/{id}` through the proxy) when
+it is closed, and ends the old one when a reconnect mints a new room.
 
-```bash
-flutter run -d chrome \
-  --dart-define=MINT_PROXY_URL=https://<your-proxy>.example.com \
-  --dart-define=AVATAR_ID=avt_... \
-  --dart-define=IDLE_URL=https://... \
-  --dart-define=STT_URL=https://...   # optional: switches mic to HttpSttTranscriber
-```
+## Config (dart-define)
+
+| Name | Required | Default | |
+|---|---|---|---|
+| `AVATAR_ID` | yes | none | The catalog's `avatar_id` (`gen-...`). Must be in the proxy's `ALLOWED_AVATAR_IDS` |
+| `IDLE_URL` | no | none (black until live) | The looping idle video, e.g. the catalog's `idle_url` |
+| `MINT_PROXY_URL` | no | `http://localhost:8787` | Your mint proxy |
+| `STT_URL` | no | none | Switches the mic to `HttpSttTranscriber` |
 
 ## Read next
 

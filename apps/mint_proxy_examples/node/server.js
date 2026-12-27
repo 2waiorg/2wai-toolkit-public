@@ -11,6 +11,8 @@
 //   session_key  an opaque, random per-visitor string (e.g. a UUID kept in
 //                localStorage). Hashed with USER_ID_SALT into the brain's
 //                user id, so the same key keeps the same conversation memory.
+//   sessionKey   the same, camelCase (what the hosted player's docs and the
+//                Flutter TwaiPlayerSession call it). Same check, same hash.
 //   user_id      accepted as a legacy alias for session_key (the Dart SDK
 //                sends it). Hashed the same way; never forwarded raw.
 // Everything else (transport, mode, verbatim, voice_id, ...) is ignored.
@@ -96,7 +98,14 @@ if (ALLOWED_AVATAR_IDS.length === 0) {
   fatal(
     'ALLOWED_AVATAR_IDS is empty.\n' +
       'Set it to the comma-separated avatar ids this proxy may mint ' +
-      '(e.g. ALLOWED_AVATAR_IDS=avt_abc123,gen-xyz).',
+      '(e.g. ALLOWED_AVATAR_IDS=gen-xyz). Take the avatar_id from the catalog: ' +
+      'GET https://api.2wai.ai/v1/avatars/{owner}/{name}.',
+  );
+}
+if (ALLOWED_AVATAR_IDS.some((id) => id.endsWith('REPLACE_ME'))) {
+  fatal(
+    'ALLOWED_AVATAR_IDS still holds the .env.example placeholder.\n' +
+      'Replace it with the avatar_id (gen-...) from GET https://api.2wai.ai/v1/avatars/{owner}/{name}.',
   );
 }
 const ALLOWED_AVATAR_HANDLES = csv(process.env.ALLOWED_AVATAR_HANDLES);
@@ -206,10 +215,10 @@ async function authorizeRequest(_req) {
 // ════════════════════════════════════════════════════════════════════
 
 /** The opaque key behind the brain user id: the auth hook's userKey when
- *  set, else the browser's session_key (or legacy user_id). */
+ *  set, else the browser's session_key / sessionKey (or legacy user_id). */
 function brainKey(auth, body) {
   if (auth.userKey) return String(auth.userKey);
-  const k = body?.session_key ?? body?.user_id;
+  const k = body?.session_key ?? body?.sessionKey ?? body?.user_id;
   return typeof k === 'string' && SESSION_KEY_RE.test(k) ? k : null;
 }
 

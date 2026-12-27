@@ -46,7 +46,7 @@ Dart workspace with a single root pubspec listing all packages. Internal deps us
 │   ├── twai_avatar_sdk_web_mse/             # Historical: MSE-over-WS web sink
 │   ├── twai_avatar_sdk_local/               # On-device / offline chat shape
 │   ├── twai_speech_to_text_patched/         # Vendored speech_to_text 7.4.0 + iOS patch
-│   └── twai_web_component_t0/               # JS/TS <twai-avatar-t0> element
+│   └── twai_web_component_t0/               # JS/TS <twai-player> (main) + <twai-avatar-t0> (./t0)
 ```
 
 **Dependency-order narrative:**
@@ -58,7 +58,7 @@ Dart workspace with a single root pubspec listing all packages. Internal deps us
 - **`twai_avatar_sdk_player`** — controller + handle for the layered player pattern (used by MSE-era `TwaiPlayer` widget and future T0 handle work).
 - **`twai_avatar_sdk_local`** — pure-Dart on-device chat shape. Not currently wired into any T0 app.
 - **`twai_speech_to_text_patched`** — vendored `speech_to_text` 7.4.0 with a Darwin-only patch that preserves an existing playback session across recognition. See [`packages/twai_speech_to_text_patched/LUMARA_PATCH.md`](../packages/twai_speech_to_text_patched/LUMARA_PATCH.md) for the exact change and [`mic_lifecycle_ios_livekit.md`](mic_lifecycle_ios_livekit.md) for the diagnosis. Referenced via `dependency_overrides` in the workspace root.
-- **`twai_web_component_t0`** — JS/TS drop-in `<twai-avatar-t0>` custom element. Byte-parallel to the twai-web-sdk PR [#3](https://github.com/2waiorg/twai-web-sdk/pull/3); ships in the toolkit ahead of Mason's upstream landing.
+- **`twai_web_component_t0`** — JS/TS custom elements. The main entry is `<twai-player>` (the hosted player) and has no npm dependencies, so it builds from the public repo. The `./t0` entry is the drop-in `<twai-avatar-t0>` element, which needs `@twai/core` / `@twai/mic` from twai-web-sdk (optional peers; `npm run setup:t0 && npm run build:t0`). `<twai-avatar-t0>` is byte-parallel to the twai-web-sdk PR [#3](https://github.com/2waiorg/twai-web-sdk/pull/3); ships in the toolkit ahead of Mason's upstream landing.
 
 ---
 

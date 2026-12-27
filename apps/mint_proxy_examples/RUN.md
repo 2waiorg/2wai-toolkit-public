@@ -30,7 +30,7 @@ pip install -r requirements.txt
 
 # Run
 $env:SK_KEY = "sk_test_..."
-$env:ALLOWED_AVATAR_IDS = "avt_..."
+$env:ALLOWED_AVATAR_IDS = "gen-..."
 $env:USER_ID_SALT = "<long random string>"
 uvicorn server:app --port 8787
 ```

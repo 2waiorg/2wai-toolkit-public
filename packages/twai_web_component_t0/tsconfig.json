@@ -1,9 +1,14 @@
 {
+  "//": "The hosted-player entry (src/index.ts) only. It must build with no npm dependencies; tsconfig.t0.json builds <twai-avatar-t0> on top.",
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "declaration": true,
     "declarationMap": true,
     "sourceMap": true,
@@ -17,7 +22,14 @@
     "forceConsistentCasingInFileNames": true,
     "verbatimModuleSyntax": true,
     "outDir": "./dist",
-    "rootDir": "./src"
+    "rootDir": "./src",
+    "tsBuildInfoFile": "./dist/.player.tsbuildinfo"
   },
-  "include": ["src"]
+  "files": [
+    "src/index.ts",
+    "src/twaiPlayer.ts",
+    "src/playerView.ts",
+    "src/partnerLimits.ts",
+    "src/sound.ts"
+  ]
 }

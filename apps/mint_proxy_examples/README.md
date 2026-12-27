@@ -36,6 +36,7 @@ All fields are optional:
 | ----- | ------- |
 | `avatar_id` | Must be in `ALLOWED_AVATAR_IDS` (otherwise `403 avatar_not_allowed`). If you leave it out, the first entry is used, so a `<twai-player mint-url>` POST with no body works. |
 | `session_key` | An opaque, random per-visitor string, such as a UUID kept in localStorage. It is hashed with `USER_ID_SALT` into `user_id = anon-<uuid>`, which keys the brain's memory. The same key keeps the same conversation. |
+| `sessionKey` | The same as `session_key`, camelCase (the hosted player's and `TwaiPlayerSession`'s name for it). Same check, same hash. When both are sent, `session_key` wins. |
 | `user_id` | A legacy alias for `session_key` (the Dart SDK sends it). It is hashed the same way and **never forwarded raw**. |
 
 Any other field (`transport`, `mode`, `verbatim`, `voice_id`, ...) is
@@ -47,7 +48,7 @@ and key.
 | Var | Required | Default | Notes |
 | --- | -------- | ------- | ----- |
 | `SK_KEY` | yes | — | `sk_test_...` / `sk_live_...` |
-| `ALLOWED_AVATAR_IDS` | yes | — | Comma list of avatar ids this proxy may mint |
+| `ALLOWED_AVATAR_IDS` | yes | — | Comma list of avatar ids this proxy may mint: the catalog's `avatar_id`, `gen-...` for a developer-portal key |
 | `USER_ID_SALT` | recommended | unset | Unset means no `user_id` is sent, so every room starts with no memory |
 | `ALLOW_VERBATIM` | no | `false` | Server-side only. Only works for avatars 2wai has enabled for verbatim on your tenant, and a verbatim room can't run Call mode |
 | `MINT_RATE_LIMIT` / `MINT_RATE_WINDOW_S` | no | `10` / `60` | Mints per client IP per window, in memory |

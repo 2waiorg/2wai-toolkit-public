@@ -5,28 +5,50 @@ first. It covers what the browser may send and the security checklist.
 
 ## Run
 
-```
-cp .env.example .env     # set SK_KEY, ALLOWED_AVATAR_IDS, USER_ID_SALT
-npm install
-node server.js
-```
+The proxy refuses to start without `SK_KEY` and `ALLOWED_AVATAR_IDS`.
 
-Then point the SDK, `<twai-player mint-url>` or `TwaiPlayerView` at
-`http://localhost:8787`:
+1. Get the `avatar_id` of the avatar you want from the catalog. With a
+   developer-portal key it is a `gen-...` id:
 
-```dart
-final rest = TwaiApiRestClient(
-  baseUrl: Uri.parse('http://localhost:8787'),
-  credentials: const AnonymousCredentials(),
-);
-```
+   ```
+   curl https://api.2wai.ai/v1/avatars/2wai/cleopatra -H "Authorization: Bearer sk_..."
+   ```
+
+2. Configure and start the proxy:
+
+   ```
+   cp .env.example .env     # set SK_KEY=sk_test_..., ALLOWED_AVATAR_IDS=gen-..., USER_ID_SALT
+   npm install
+   node server.js           # listening on http://localhost:8787
+   ```
+
+   Or without a `.env`:
+
+   ```
+   SK_KEY=sk_test_... ALLOWED_AVATAR_IDS=gen-... node server.js
+   ```
+
+3. Point the client at `http://localhost:8787`. It mints with
+   `POST /v1/sessions` (`{"avatar_id": "gen-..."}`, or no body for the first
+   allowed id) and ends with `DELETE /v1/sessions/{session_id}`:
+
+   - `<twai-player mint-url="http://localhost:8787/v1/sessions" end-url="http://localhost:8787/v1/sessions">`
+   - [`apps/hello_avatar`](../../hello_avatar/): `flutter run -d chrome --dart-define=AVATAR_ID=gen-...`
+   - Your own Dart code:
+
+   ```dart
+   final rest = TwaiApiRestClient(
+     baseUrl: Uri.parse('http://localhost:8787'),
+     credentials: const AnonymousCredentials(),
+   );
+   ```
 
 ## Env
 
 | Var | Default |
 | --- | ------- |
 | `SK_KEY` | (required) |
-| `ALLOWED_AVATAR_IDS` | (required) comma list. Other avatar ids get 403; an omitted `avatar_id` uses the first one |
+| `ALLOWED_AVATAR_IDS` | (required) comma list of `gen-...` ids (or `avt_...` on a hand-provisioned tenant). Other avatar ids get 403; an omitted `avatar_id` uses the first one |
 | `USER_ID_SALT` | unset, which means no `user_id` is sent. Set a long random string |
 | `ALLOW_VERBATIM` | `false` |
 | `MINT_RATE_LIMIT` / `MINT_RATE_WINDOW_S` | `10` / `60` (per client IP) |
