@@ -93,6 +93,18 @@ public final class TwaiPartnerHost {
         syncTools()
     }
 
+    /// Forget the loaded player: the page is gone (closed, or about to be
+    /// loaded again). `playerReady` turns false and `capabilities` empty, so
+    /// `sendText` and `prompt` return false until a player says READY again.
+    /// What the app configured (avatar, session, card, tools) is kept: the
+    /// next READY gets all of it.
+    public func reset() {
+        playerReady = false
+        capabilities = []
+        sentCard = nil
+        sentTools = nil
+    }
+
     /// Send the visitor's words as their own turn, exactly as if typed in
     /// the player (`TWAI_SEND`). For apps that do their own speech-to-text.
     /// Returns false while the player is not ready or the text is empty.

@@ -32,7 +32,9 @@
  *
  * Properties: mint (a function, instead of mint-url), end (a function
  *             (minted, reason), instead of end-url), card, tools, theme.
- * Methods:    sendText(text), prompt(text), endSessions()
+ * Methods:    sendText(text), prompt(text), endSessions(), close(), reload()
+ *             (endSessions() does not stop the player; close() does, and
+ *             reload() brings it back)
  * Events:     twai-loaded(detail:{capabilities}), twai-room-ready(detail:{room}),
  *             twai-turn-done, twai-ended(detail:{cause}; END_CAUSES),
  *             twai-error(detail:{reason, ref?, detail?, local?}; ERROR_REASONS;
@@ -162,6 +164,11 @@ export class TwaiPlayerElement extends HTMLElement {
   /** End every session this player minted now (e.g. the visitor left the
    *  screen but the tag stays). */
   endSessions(): void { this.view?.endSessions() }
+  /** Unload the player and end its sessions, keeping the tag. Ending a
+   *  session on your server does not stop the player; call this too. */
+  close(): void { this.view?.close() }
+  /** Load the player again after `close()`. */
+  reload(): void { this.view?.reload() }
 
   private options(): Omit<PlayerViewOptions, 'playerUrl' | 'onEvent'> {
     const mintUrl = this.getAttribute('mint-url')

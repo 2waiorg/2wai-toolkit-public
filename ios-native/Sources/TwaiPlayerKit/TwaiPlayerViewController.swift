@@ -40,7 +40,8 @@ public final class TwaiPlayerController: ObservableObject {
     @discardableResult
     public func prompt(_ text: String) -> Bool { attached?.host.prompt(text) ?? false }
 
-    /// Whether the player has loaded and taken its avatar.
+    /// Whether the player has loaded and taken its avatar. False again after
+    /// `close()`, until `reload()` brings a player back.
     public var isReady: Bool { attached?.host.playerReady ?? false }
 
     /// What the loaded player can do. Empty until it loads, and for a player
@@ -56,11 +57,23 @@ public final class TwaiPlayerController: ObservableObject {
     public func resumeMedia() { attached?.resumeMedia() }
 
     /// Leave the room: the page goes, and its LiveKit session with it.
+    /// Afterwards `isReady` is false and `sendText` / `prompt` return false.
     ///
-    /// Ending the session on your server does NOT stop the player — the page
+    /// Ending the session on your server does NOT stop the player: the page
     /// keeps rendering a room that no longer exists. Call this alongside your
     /// own teardown so the host and the player agree.
     public func close() { attached?.close() }
+
+    /// Load the player again, e.g. after `close()`. It says READY and gets
+    /// the avatar, card and tools again; a new `sessionKey` makes it a new
+    /// conversation. In SwiftUI you can instead give `TwaiPlayerView` a new
+    /// `.id(...)`, which builds a fresh player.
+    ///
+    /// Reusing the `sessionKey` picks that conversation up where it left off:
+    /// the player is ready and takes turns, but does **not** greet again, even
+    /// though the opener is resent. Give it a new `sessionKey` to start over
+    /// and hear the opener (verified on device 2026-12-26).
+    public func reload() { attached?.reload() }
 }
 
 @MainActor
@@ -83,6 +96,9 @@ public final class TwaiPlayerViewController: UIViewController {
     private let playerOrigin: String
     private let autostart: Bool
     private let coordinator: Coordinator
+    /// Set by `close()`: messages are dropped and a dead page is not
+    /// reloaded until `reload()`.
+    private var closed = false
 
     /// - Parameters:
     ///   - mint: called whenever the player needs a LiveKit room. Mint on
@@ -180,10 +196,24 @@ public final class TwaiPlayerViewController: UIViewController {
         webView.evaluateJavaScript("document.querySelectorAll('video').forEach(function (v) { if (v.paused) { v.play().catch(function () {}); } });")
     }
 
-    /// Leave the room: the page goes, and its LiveKit session with it.
+    /// Leave the room: the page goes, and its LiveKit session with it. The
+    /// host forgets the player, so `controller.isReady` is false and
+    /// `sendText` / `prompt` return false. Ending the session on your server
+    /// does not do this; call both.
     public func close() {
+        closed = true
+        host.reset()
         webView.stopLoading()
         webView.loadHTMLString("", baseURL: nil)
+    }
+
+    /// Load the player again (after `close()`, or to start over). It says
+    /// READY and the host resends the avatar, card and tools.
+    public func reload() {
+        closed = false
+        host.reset()
+        webView.stopLoading()
+        load()
     }
 
     fileprivate func load() {
@@ -191,7 +221,17 @@ public final class TwaiPlayerViewController: UIViewController {
     }
 
     fileprivate func receive(_ raw: String) {
+        // A message still in flight from the page close() unloaded.
+        guard !closed else { return }
         Task { await host.onPlayerMessage(raw) }
+    }
+
+    /// The page's process died (memory pressure): the player is gone, so
+    /// the host forgets it, and the page is loaded again unless the app
+    /// closed it.
+    fileprivate func contentProcessTerminated() {
+        host.reset()
+        if !closed { load() }
     }
 
     fileprivate func navigationAllowed(_ url: URL?) -> Bool {
@@ -239,7 +279,7 @@ private final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationD
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         // The page's process died (memory pressure). Reload: the player says
         // READY again and the host resends the avatar, card and tools.
-        owner?.load()
+        owner?.contentProcessTerminated()
     }
 }
 #endif

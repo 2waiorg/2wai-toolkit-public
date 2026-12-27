@@ -183,6 +183,14 @@ arrives, so an `end` function should use `fetch` with `keepalive: true` or
 `navigator.sendBeacon`. `PlayerView` takes the same as an `endSession` option
 and exposes `openSessions` and `endSessions()`.
 
+**`endSessions()` does not stop the player**, and neither does ending a session
+on your server: the frame keeps the player, which mints again on the next tap.
+To take it down while the tag stays, call `el.close()` (the frame goes blank,
+every open room ends with reason `close`, and `sendText` / `prompt` return
+false). `el.reload()` loads the player again; it says READY and gets the
+avatar, card and tools again. `PlayerView` has the same `close()` and
+`reload()`.
+
 ### Sound for the page's own media
 
 `soundAllowedWithoutTap()` (a silent-clip probe) and `whenSoundAllowed()`

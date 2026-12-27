@@ -212,6 +212,9 @@ abstract final class TwaiEndReason {
 
   /// The app asked, through [TwaiPlayerController.endSessions].
   static const app = 'app';
+
+  /// The app closed the player, through [TwaiPlayerController.close].
+  static const close = 'close';
 }
 
 /// Throw from your mint callback to refuse with a status the player can

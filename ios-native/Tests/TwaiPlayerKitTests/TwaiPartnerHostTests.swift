@@ -14,6 +14,7 @@ final class TwaiPartnerHostTests: XCTestCase {
     }
 
     private let look = TwaiPartnerLook(id: "gen-abc", name: "Vi", idleUrl: "https://cdn.example.com/idle.mp4")
+    private let other = TwaiPartnerLook(id: "gen-xyz", name: "Bo", idleUrl: "https://cdn.example.com/bo.mp4")
     private let card = TwaiCard(id: "E-1", title: "Lock", price: "$74.99", action: TwaiCardAction(id: "add", label: "Add to cart"))
     private let tools = [
         TwaiHostTool(name: "host_add_to_cart", description: "Add the item to the cart.", parameters: [
@@ -154,6 +155,50 @@ final class TwaiPartnerHostTests: XCTestCase {
         XCTAssertEqual(types, ["TWAI_PARTNER_AVATAR", "TWAI_CARD", "TWAI_TOOLS"])
     }
 
+    // MARK: - Reset (close / reload)
+
+    @MainActor func testResetForgetsThePlayer() async {
+        let host = makeHost()
+        host.configure(look: look, session: TwaiPlayerSession(sessionKey: "k1", context: "a"), autostart: true, card: card, tools: tools)
+        await ready(host)
+        XCTAssertTrue(host.playerReady)
+        host.reset()
+        sent = []
+        XCTAssertFalse(host.playerReady)
+        XCTAssertTrue(host.capabilities.isEmpty)
+        XCTAssertFalse(host.sendText("hello"))
+        XCTAssertFalse(host.prompt("introduce it"))
+        // Nothing reaches a closed page, even a new room or a new card.
+        host.configure(look: other, session: TwaiPlayerSession(sessionKey: "k2", context: "b"), autostart: true, card: nil, tools: tools)
+        XCTAssertTrue(sent.isEmpty)
+    }
+
+    @MainActor func testReadyAfterResetGetsTheLatestConfiguration() async {
+        let host = makeHost()
+        host.configure(look: look, session: TwaiPlayerSession(sessionKey: "k1"), autostart: true, card: card, tools: tools)
+        await ready(host)
+        host.reset()
+        host.configure(look: other, session: TwaiPlayerSession(sessionKey: "k2", context: "b"), autostart: true, card: card, tools: tools)
+        sent = []
+        await ready(host)
+        XCTAssertTrue(host.playerReady)
+        XCTAssertEqual(types, ["TWAI_PARTNER_AVATAR", "TWAI_CARD", "TWAI_TOOLS"])
+        XCTAssertEqual(sent[0]["sessionKey"] as? String, "k2")
+        XCTAssertEqual((sent[0]["avatar"] as? [String: Any])?["id"] as? String, other.id)
+        XCTAssertTrue(host.sendText("hello"))
+    }
+
+    @MainActor func testOlderPlayerAfterResetHasNoCapabilities() async {
+        let host = makeHost()
+        host.configure(look: look, session: TwaiPlayerSession(sessionKey: "k1"), autostart: true, card: card)
+        await ready(host)
+        host.reset()
+        sent = []
+        await ready(host, caps: [])
+        XCTAssertEqual(types, ["TWAI_PARTNER_AVATAR"])
+        XCTAssertFalse(host.prompt("introduce it"))
+    }
+
     @MainActor func testNoToolsIsNull() async {
         let host = makeHost()
         host.configure(look: look, session: TwaiPlayerSession(sessionKey: "k1"), autostart: true, tools: [])
@@ -211,7 +256,6 @@ final class TwaiPartnerHostTests: XCTestCase {
         XCTAssertEqual(types, ["TWAI_PARTNER_AVATAR"])
         XCTAssertEqual(sent[0]["sessionKey"] as? String, "k2")
         sent = []
-        let other = TwaiPartnerLook(id: "gen-xyz", name: "Bo", idleUrl: "https://cdn.example.com/bo.mp4")
         host.configure(look: other, session: TwaiPlayerSession(sessionKey: "k2", context: "a"), autostart: true)
         XCTAssertEqual(types, ["TWAI_PARTNER_AVATAR"])
     }

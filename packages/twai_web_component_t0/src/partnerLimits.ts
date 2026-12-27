@@ -36,6 +36,8 @@ export const END_REASONS = {
   pagehide: 'pagehide',
   destroy: 'destroy',
   app: 'app',
+  /** `close()`: the page unloaded the player but kept the view. */
+  close: 'close',
 } as const
 
 export const MAX_CONTEXT_CHARS = 3600

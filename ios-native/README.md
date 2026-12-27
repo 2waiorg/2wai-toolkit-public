@@ -89,7 +89,8 @@ struct ShopScreen: View {
 - `card`, `tools` and `theme` are sent only to a player that advertises the capability on `TWAI_PARTNER_READY`, and are resent after every READY (a reloaded player starts empty).
 - `.toolCall` only fires for a tool you declared; its `args` hold strings and integers only.
 - `player.sendText(_:)` sends your own speech-to-text as the visitor's turn; `player.prompt(_:)` is a hidden host turn (cap `prompt`).
-- UIKit: `TwaiPlayerViewController(look:session:mint:onEvent:...)`, then `update(...)` when anything changes. `close()` leaves the room.
+- UIKit: `TwaiPlayerViewController(look:session:mint:onEvent:...)`, then `update(...)` when anything changes. `close()` leaves the room and `reload()` loads the player again.
+- **Ending the session on your server does not stop the player; call `player.close()` too.** After `close()`, `isReady` is false and `sendText` / `prompt` return false. To open it again, call `player.reload()` (the player says READY and gets the avatar, card and tools again), or give `TwaiPlayerView` a new `.id(...)`. A `reload()` that reuses the `sessionKey` resumes that conversation — ready and taking turns, but no greeting; pass a new `sessionKey` to start over and hear the opener.
 - `TwaiPartnerHost` is the UI-free protocol state machine, if you need to drive the player through some other transport.
 - App setup: `NSMicrophoneUsageDescription` in Info.plist (Call mode). Navigation is pinned to the player's origin and the microphone is granted to that origin only.
 

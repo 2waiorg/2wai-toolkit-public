@@ -19,6 +19,7 @@ import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 
 import '../navigation.dart';
 import '../partner_host.dart';
+import '../player_page.dart';
 
 class PlatformPlayerView extends StatefulWidget {
   const PlatformPlayerView({
@@ -26,11 +27,13 @@ class PlatformPlayerView extends StatefulWidget {
     required this.playerUrl,
     required this.onSendReady,
     required this.onMessage,
+    required this.onPageControl,
   });
 
   final String playerUrl;
   final void Function(PartnerSend send) onSendReady;
   final void Function(Object? raw) onMessage;
+  final void Function(PlayerPageControl page) onPageControl;
 
   @override
   State<PlatformPlayerView> createState() => _PlatformPlayerViewState();
@@ -88,6 +91,11 @@ class _PlatformPlayerViewState extends State<PlatformPlayerView> {
         'window.__twaiPartnerDeliver && window.__twaiPartnerDeliver($literal)',
       );
     });
+    widget.onPageControl(PlayerPageControl(
+      // about:blank is allowed by the navigation pin (playerNavigationAllowed).
+      unload: () => _controller.loadRequest(Uri.parse('about:blank')),
+      reload: () => _controller.loadRequest(Uri.parse(widget.playerUrl)),
+    ));
   }
 
   @override

@@ -214,6 +214,8 @@ export class PlayerView {
   private readonly playerOrigin: string
   private iframe: HTMLIFrameElement | null = null
   private ready = false
+  /** Set by `close()`: messages are dropped until `reload()`. */
+  private closed = false
   private caps = new Set<string>()
   private sentCard: string | undefined
   private sentTools: string | undefined
@@ -221,7 +223,7 @@ export class PlayerView {
   /** The session ledger: rooms minted for the player and not yet ended. */
   private open: PlayerMint[] = []
   private readonly onMessage = (e: MessageEvent) => {
-    if (!this.iframe || e.source !== this.iframe.contentWindow || e.origin !== this.playerOrigin) return
+    if (this.closed || !this.iframe || e.source !== this.iframe.contentWindow || e.origin !== this.playerOrigin) return
     void this.handle(e.data)
   }
   // A closed or swiped-away tab never calls destroy(); `pagehide` is the last
@@ -250,7 +252,9 @@ export class PlayerView {
     return [...this.open]
   }
 
-  /** Ends every open session through `endSession` and forgets them. */
+  /** Ends every open session through `endSession` and forgets them.
+   *  This does NOT stop the player: the page keeps rendering a room that no
+   *  longer exists and mints again on the next tap. Use `close()` for that. */
   endSessions(reason: string = END_REASONS.app): void {
     const gone = this.open
     this.open = []
@@ -317,6 +321,28 @@ export class PlayerView {
     return true
   }
 
+  /** Leave the room and unload the player, keeping the frame (it goes
+   *  blank): open sessions end through `endSession` (reason `close`), and
+   *  `playerReady` turns false, so `sendText` / `prompt` return false until
+   *  `reload()`. Ending a session on your server does not do this; call both. */
+  close(): void {
+    if (!this.iframe || this.closed) return
+    this.closed = true
+    this.endSessions(END_REASONS.close)
+    this.forgetPlayer()
+    this.iframe.src = 'about:blank'
+  }
+
+  /** Load the player again (after `close()`, or to start over). It says
+   *  READY and gets the avatar, card and tools again; `update()` it with a
+   *  new `sessionKey` first for a new conversation. */
+  reload(): void {
+    if (!this.iframe) return
+    this.closed = false
+    this.forgetPlayer()
+    this.iframe.src = this.playerUrl
+  }
+
   /** Remove the player, ending its open sessions. */
   destroy(): void {
     this.endSessions(END_REASONS.destroy)
@@ -324,6 +350,12 @@ export class PlayerView {
     window.removeEventListener('pagehide', this.onPageHide)
     this.iframe?.remove()
     this.iframe = null
+    this.closed = false
+    this.forgetPlayer()
+  }
+
+  /** The page is gone: nothing more is sent until a player says READY. */
+  private forgetPlayer(): void {
     this.ready = false
     this.caps = new Set()
     this.sentCard = this.sentTools = undefined

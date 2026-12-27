@@ -23,6 +23,11 @@ import SwiftUI
 /// )
 /// .ignoresSafeArea()
 /// ```
+///
+/// Ending the session on your server does not stop the player. Call
+/// `controller.close()` as well. To open it again, call
+/// `controller.reload()`, or give the view a new `.id(...)` so SwiftUI builds
+/// a fresh player.
 public struct TwaiPlayerView: UIViewControllerRepresentable {
     public let look: TwaiPartnerLook
     public let session: TwaiPlayerSession
