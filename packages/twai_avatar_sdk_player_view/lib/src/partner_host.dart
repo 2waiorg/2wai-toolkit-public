@@ -66,6 +66,18 @@ class PartnerHost {
     _onEndSession = onEndSession;
   }
 
+  /// Forget the loaded player: its page is gone (closed, or about to load
+  /// again). [playerReady] turns false and [capabilities] empty, so
+  /// [sendText] and [prompt] return false until a player says READY again.
+  /// What the app configured (avatar, session, card, tools) and the session
+  /// ledger are kept: the next READY gets all of it.
+  void reset() {
+    _playerReady = false;
+    _caps = const {};
+    _sentCard = null;
+    _sentTools = null;
+  }
+
   /// Ends every open session through `onEndSession` and forgets them.
   /// Without an `onEndSession` the ledger is only cleared. [reason] is one
   /// of [TwaiEndReason].

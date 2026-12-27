@@ -45,9 +45,9 @@ function rig(opts = {}) {
     endSession: (m, why) => { ended.push([m.room, why]) },
     ...opts,
   })
-  view.mount({ appendChild() {} })
+  const frame = view.mount({ appendChild() {} })
   const deliver = async data => { for (const fn of listeners.message ?? []) await fn({ source: frameWindow, origin: ORIGIN, data }) }
-  return { view, events, ended, deliver, errors: () => events.filter(e => e.type === 'error') }
+  return { view, frame, events, ended, deliver, errors: () => events.filter(e => e.type === 'error') }
 }
 
 const tool = (name, extra = {}) => ({ name, description: 'Does it.', ...extra })
@@ -210,5 +210,68 @@ describe('session ledger', () => {
     r2.view.endSessions()
     await flush()
     assert.equal(r2.view.openSessions.length, 0)
+  })
+})
+
+describe('close and reload', () => {
+  const types = () => sent.map(m => m.type)
+
+  it('close blanks the frame, ends what is open and stops reporting ready', async () => {
+    const r = rig({ card: { id: 'E-1', title: 'Lock' }, tools: [tool('host_add')] })
+    await r.deliver(READY)
+    await r.deliver({ type: 'TWAI_MINT_REQUEST', v: 1, requestId: 'a' })
+    assert.equal(r.view.playerReady, true)
+    r.view.close()
+    assert.equal(r.frame.src, 'about:blank')
+    assert.deepEqual(r.ended, [['room-1', END_REASONS.close]])
+    assert.equal(r.view.playerReady, false)
+    assert.equal(r.view.capabilities.size, 0)
+    sent.length = 0
+    assert.equal(r.view.sendText('hello'), false)
+    assert.equal(r.view.prompt('introduce it'), false)
+    r.view.update({ session: { sessionKey: 'k2' }, card: { id: 'E-2', title: 'Key' } })
+    assert.deepEqual(sent, [])
+    r.view.close() // a second close does nothing more
+    assert.equal(r.ended.length, 1)
+    r.view.destroy()
+  })
+
+  it('messages still in flight from the closed page are dropped', async () => {
+    const r = rig()
+    await r.deliver(READY)
+    r.view.close()
+    sent.length = 0
+    await r.deliver(READY)
+    await r.deliver({ type: 'TWAI_MINT_REQUEST', v: 1, requestId: 'late' })
+    assert.equal(r.view.playerReady, false)
+    assert.deepEqual(sent, [])
+    r.view.destroy()
+  })
+
+  it('reload loads the player again, and READY gets everything again', async () => {
+    const r = rig({ card: { id: 'E-1', title: 'Lock' }, tools: [tool('host_add')] })
+    await r.deliver(READY)
+    r.view.close()
+    r.view.update({ session: { sessionKey: 'k2', context: 'product B' } })
+    r.view.reload()
+    assert.equal(r.frame.src, 'https://player.2wai.ai/?embed=partner')
+    assert.equal(r.view.playerReady, false)
+    sent.length = 0
+    await r.deliver(READY)
+    assert.deepEqual(types(), ['TWAI_PARTNER_AVATAR', 'TWAI_CARD', 'TWAI_TOOLS'])
+    assert.equal(sent[0].sessionKey, 'k2')
+    assert.equal(r.view.sendText('hello'), true)
+    r.view.destroy()
+  })
+
+  it('endSessions ends the rooms but leaves the player up', async () => {
+    const r = rig()
+    await r.deliver(READY)
+    await r.deliver({ type: 'TWAI_MINT_REQUEST', v: 1, requestId: 'a' })
+    r.view.endSessions()
+    assert.deepEqual(r.ended, [['room-1', END_REASONS.app]])
+    assert.equal(r.view.playerReady, true)
+    assert.notEqual(r.frame.src, 'about:blank')
+    r.view.destroy()
   })
 })

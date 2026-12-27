@@ -11,6 +11,7 @@ import 'package:flutter/widgets.dart';
 import 'package:web/web.dart' as web;
 
 import '../partner_host.dart';
+import '../player_page.dart';
 
 class PlatformPlayerView extends StatefulWidget {
   const PlatformPlayerView({
@@ -18,11 +19,13 @@ class PlatformPlayerView extends StatefulWidget {
     required this.playerUrl,
     required this.onSendReady,
     required this.onMessage,
+    required this.onPageControl,
   });
 
   final String playerUrl;
   final void Function(PartnerSend send) onSendReady;
   final void Function(Object? raw) onMessage;
+  final void Function(PlayerPageControl page) onPageControl;
 
   @override
   State<PlatformPlayerView> createState() => _PlatformPlayerViewState();
@@ -59,6 +62,12 @@ class _PlatformPlayerViewState extends State<PlatformPlayerView> {
     widget.onSendReady((message) {
       _iframe.contentWindow?.postMessage(message.jsify(), _origin.toJS);
     });
+    widget.onPageControl(PlayerPageControl(
+      // A blank frame is not the player's origin, so nothing it could post
+      // gets through, and nothing sent to the player's origin reaches it.
+      unload: () => _iframe.src = 'about:blank',
+      reload: () => _iframe.src = widget.playerUrl,
+    ));
   }
 
   @override

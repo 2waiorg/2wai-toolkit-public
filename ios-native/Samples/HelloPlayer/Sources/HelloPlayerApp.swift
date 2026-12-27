@@ -8,7 +8,10 @@
 //
 // PASS: she plays with sound; "Add air fryer" logs TOOL host_add_to_cart and
 // the cart count goes up; Call mode (in the player) hears you; after
-// backgrounding the app she still answers. Tap "End session" when done.
+// backgrounding the app she still answers. "End session" takes the player
+// down with the session: she stops, and "Add air fryer" then logs "not ready
+// yet" because isReady is false. "Reopen" brings her back — LOADED and READY
+// again, and she greets.
 
 import SwiftUI
 import TwaiPlayerKit
@@ -45,6 +48,9 @@ final class Demo: ObservableObject {
     @Published var look: TwaiPartnerLook?
     @Published var log: [String] = []
     @Published var cartCount = 0
+    /// Bumped by "Reopen": the player treats a new sessionKey as a new
+    /// conversation, which is what makes it greet again.
+    @Published var generation = 1
     private var sessionId: String?
     private let started = Date()
 
@@ -103,6 +109,9 @@ final class Demo: ObservableObject {
         // stop the page, so without this the avatar keeps playing a room that
         // no longer exists and the button looks like it did nothing.
         controller?.close()
+        // close() is what makes controller.isReady false; the DELETE alone
+        // would leave the page playing a room that no longer exists.
+        if let controller { add("CLOSE player down; ready=\(controller.isReady)") }
         var req = URLRequest(url: shopAPI.appendingPathComponent("api/session/\(sid)"))
         req.httpMethod = "DELETE"
         do {
@@ -141,11 +150,13 @@ final class Demo: ObservableObject {
 struct ContentView: View {
     @StateObject private var demo = Demo()
     @StateObject private var controller = TwaiPlayerController()
-    private let session = TwaiPlayerSession(
-        sessionKey: "helloplayer-1",
-        context: "On screen now: 8-Quart Digital Air Fryer with Dual-Basket, SKU E-441028.",
-        opener: "Greet me in one short sentence."
-    )
+    private var session: TwaiPlayerSession {
+        TwaiPlayerSession(
+            sessionKey: "helloplayer-\(demo.generation)",
+            context: "On screen now: 8-Quart Digital Air Fryer with Dual-Basket, SKU E-441028.",
+            opener: "Greet me in one short sentence."
+        )
+    }
 
     var body: some View {
         let demo = self.demo
@@ -172,6 +183,18 @@ struct ContentView: View {
                     demo.add(sent ? "SEND  add the air fryer" : "SEND  not ready yet")
                 }
                 Button("End session") { Task { await demo.endSession(controller) } }
+                // close() leaves the player down for good. This brings it
+                // back: the log shows LOADED and READY again, because the
+                // host resends the avatar, card and tools on the new READY.
+                // The session key is bumped first — on the SAME key the
+                // player picks the conversation up where it left off and
+                // does NOT greet again, which is what the device check found
+                // on 2026-12-26.
+                Button("Reopen") {
+                    demo.generation += 1
+                    controller.reload()
+                    demo.add("RELOAD key=helloplayer-\(demo.generation); ready=\(controller.isReady)")
+                }
             }
             .buttonStyle(.borderedProminent)
 

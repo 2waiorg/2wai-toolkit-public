@@ -8,12 +8,14 @@ import 'platform/page_exit_stub.dart' if (dart.library.js_interop) 'platform/pag
 import 'platform/view_stub.dart'
     if (dart.library.js_interop) 'platform/view_web.dart'
     if (dart.library.io) 'platform/view_io.dart';
+import 'player_page.dart';
 import 'types.dart';
 
 /// Lets the app act on the player, e.g. send what its own speech-to-text
 /// heard. Pass one to [TwaiPlayerView.controller].
 class TwaiPlayerController {
   PartnerHost? _host;
+  _TwaiPlayerViewState? _view;
   final ValueNotifier<bool> _ready = ValueNotifier(false);
 
   /// [isReady] as a listenable, for a control that should only be enabled
@@ -21,8 +23,9 @@ class TwaiPlayerController {
   /// after the frame that changed it, never during a build.
   ValueListenable<bool> get readiness => _ready;
 
-  void _attach(PartnerHost? host) {
+  void _attach(PartnerHost? host, [_TwaiPlayerViewState? view]) {
     _host = host;
+    _view = view;
     _syncReady();
   }
 
@@ -39,7 +42,8 @@ class TwaiPlayerController {
   /// (not ready, no `prompt` capability, empty text).
   bool prompt(String text) => _host?.prompt(text) ?? false;
 
-  /// Whether the player has loaded and taken its avatar.
+  /// Whether the player has loaded and taken its avatar. False again after
+  /// [close], until [reload] brings a player back.
   bool get isReady => _host?.playerReady ?? false;
 
   /// What the loaded player can do (`card`, `theme`). Empty until it loads,
@@ -54,9 +58,25 @@ class TwaiPlayerController {
   List<TwaiPlayerMint> get openSessions => _host?.openSessions ?? const [];
 
   /// Ends every open session now through [TwaiPlayerView.onEndSession]
-  /// (reason [TwaiEndReason.app]), e.g. when the visitor leaves the screen
-  /// but the view stays mounted.
+  /// (reason [TwaiEndReason.app]).
+  ///
+  /// This does NOT stop the player: the page keeps rendering a room that no
+  /// longer exists, and the next tap or message in it mints a new one. To
+  /// take the player down while the view stays mounted, call [close].
   void endSessions() => _host?.endSessions(TwaiEndReason.app);
+
+  /// Leave the room and unload the player (web blanks the iframe; iOS and
+  /// Android load `about:blank` in the WebView). Open sessions are ended
+  /// through [TwaiPlayerView.onEndSession] (reason [TwaiEndReason.close]).
+  /// Afterwards [isReady] is false and [sendText] / [prompt] return false,
+  /// until [reload].
+  void close() => _view?._close();
+
+  /// Load the player again, e.g. after [close]. It says READY and gets the
+  /// avatar, card and tools again; give [TwaiPlayerView.session] a new
+  /// `sessionKey` to make it a new conversation. Rebuilding the view with a
+  /// new `key` does the same.
+  void reload() => _view?._reload();
 }
 
 /// Attaches [controller] to [host] (or detaches it, for null) as
@@ -69,6 +89,17 @@ void attachPlayerHost(TwaiPlayerController controller, PartnerHost? host) => con
 
 @visibleForTesting
 void syncPlayerReady(TwaiPlayerController controller) => controller._syncReady();
+
+/// Builds the platform view [TwaiPlayerView] renders. A test sets this to
+/// stand in for the iframe or WebView; null (the default) is the real one.
+/// Not exported from the package library.
+@visibleForTesting
+Widget Function({
+  required String playerUrl,
+  required void Function(PartnerSend send) onSendReady,
+  required void Function(Object? raw) onMessage,
+  required void Function(PlayerPageControl page) onPageControl,
+})? debugPlayerPlatformView;
 
 /// The live 2wai avatar player, hosted inside a Flutter app.
 ///
@@ -85,6 +116,11 @@ void syncPlayerReady(TwaiPlayerController controller) => controller._syncReady()
 /// player asks for a new room, every one when the app goes to the background
 /// (iOS and Android) or the tab closes (web `pagehide`), and when the view is
 /// disposed.
+///
+/// Ending a session on your server (or [TwaiPlayerController.endSessions])
+/// does not stop the player. To take it down while the view stays mounted,
+/// call [TwaiPlayerController.close]; [TwaiPlayerController.reload] opens it
+/// again.
 ///
 /// On web, this app's origin must be on the player's PARTNER_ORIGINS list.
 /// A Flutter control drawn over the player there needs `TwaiTapThrough`.
@@ -156,7 +192,12 @@ class TwaiPlayerView extends StatefulWidget {
 class _TwaiPlayerViewState extends State<TwaiPlayerView> with WidgetsBindingObserver {
   late final PartnerHost _host;
   PartnerSend? _send;
+  PlayerPageControl? _page;
   void Function()? _stopPageExit;
+
+  /// Set by [TwaiPlayerController.close]: messages from the page are
+  /// dropped until [TwaiPlayerController.reload].
+  bool _closed = false;
 
   bool get _autostart => widget.autostart ?? !kIsWeb;
 
@@ -176,7 +217,29 @@ class _TwaiPlayerViewState extends State<TwaiPlayerView> with WidgetsBindingObse
     // Web: a closed tab never runs dispose.
     _stopPageExit = onPageExit(() => _host.endSessions(TwaiEndReason.pagehide));
     _host.configure(look: widget.look, session: widget.session, autostart: _autostart, theme: widget.theme, card: widget.card, tools: widget.tools);
-    widget.controller?._attach(_host);
+    widget.controller?._attach(_host, this);
+  }
+
+  void _close() {
+    if (_closed) return;
+    _closed = true;
+    _host.endSessions(TwaiEndReason.close);
+    _host.reset();
+    _page?.unload();
+    widget.controller?._syncReady();
+  }
+
+  void _reload() {
+    _closed = false;
+    _host.reset();
+    _page?.reload();
+    widget.controller?._syncReady();
+  }
+
+  void _onMessage(Object? raw) {
+    // A message still in flight from the page close() unloaded.
+    if (_closed) return;
+    _host.onPlayerMessage(raw);
   }
 
   @override
@@ -184,7 +247,7 @@ class _TwaiPlayerViewState extends State<TwaiPlayerView> with WidgetsBindingObse
     super.didUpdateWidget(old);
     if (old.controller != widget.controller) {
       old.controller?._attach(null);
-      widget.controller?._attach(_host);
+      widget.controller?._attach(_host, this);
     }
     _host.configure(look: widget.look, session: widget.session, autostart: _autostart, theme: widget.theme, card: widget.card, tools: widget.tools);
   }
@@ -206,9 +269,21 @@ class _TwaiPlayerViewState extends State<TwaiPlayerView> with WidgetsBindingObse
   }
 
   @override
-  Widget build(BuildContext context) => PlatformPlayerView(
+  Widget build(BuildContext context) {
+    final build = debugPlayerPlatformView;
+    if (build != null) {
+      return build(
         playerUrl: widget.playerUrl,
         onSendReady: (send) => _send = send,
-        onMessage: (raw) => _host.onPlayerMessage(raw),
+        onMessage: _onMessage,
+        onPageControl: (page) => _page = page,
       );
+    }
+    return PlatformPlayerView(
+      playerUrl: widget.playerUrl,
+      onSendReady: (send) => _send = send,
+      onMessage: _onMessage,
+      onPageControl: (page) => _page = page,
+    );
+  }
 }

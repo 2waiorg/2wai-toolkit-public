@@ -119,7 +119,9 @@ class _AvatarScreenState extends State<AvatarScreen> {
 | `capabilities` | `card`, `theme`, `prompt`, `tools`, `chipInset`; empty until loaded. |
 | `supportsCard` | Keep your own product UI while false. |
 | `openSessions` | Rooms minted for this player and not yet ended, oldest first. |
-| `endSessions()` | Ends every open session now through `onEndSession` (reason `app`). |
+| `endSessions()` | Ends every open session now through `onEndSession` (reason `app`). **Does not stop the player**: the page stays up and mints again on the next tap. |
+| `close()` | Unloads the player (web blanks the iframe; iOS and Android load `about:blank`) and ends the open sessions (reason `close`). `isReady` turns false and `sendText` / `prompt` return false. |
+| `reload()` | Loads the player again after `close()`: it says READY and gets the avatar, card and tools again. A new `key` on the view does the same. |
 
 ### Events (`TwaiPlayerEvent`, sealed)
 
@@ -138,7 +140,7 @@ class _AvatarScreenState extends State<AvatarScreen> {
 
 - `TwaiErrorReason`: `invalidMessage`, `contextTruncated`, `connectFailed`, `mintFailed` (declared; player v165 never sends it).
 - `TwaiEndCause` (`TwaiSessionEnded.cause`): `agentEnded` (`agent-ended`), `transportEnded` (`transport-ended`), `ended` (no cause given).
-- `TwaiEndReason` (`onEndSession`'s reason): `remint`, `background`, `pagehide`, `dispose`, `app`.
+- `TwaiEndReason` (`onEndSession`'s reason): `remint`, `background`, `pagehide`, `dispose`, `app`, `close`.
 - `kTwaiMaxContextChars` 3,600, `kTwaiMaxOpenerChars` 500, `kTwaiMaxSendChars` 1,000, `kTwaiMaxSessionKeyChars` 200, `kTwaiMaxNameChars` 80, `kTwaiMaxRetryAfterS` 3,600, `TwaiToolLimits`, `TwaiCardLimits`.
 - The checks themselves: `twaiToolsProblem`, `twaiCardProblem`, `twaiLookProblem`, `twaiParseRetryAfter`, `twaiSafeSlice`, `twaiAllowedMediaUrl`.
 
@@ -164,6 +166,9 @@ Opt in with `onEndSession` and return `sessionId` from `mint` (your server passe
 | `pagehide` | Every room, when the tab closes (web). Only a request that outlives the page arrives: `fetch` with `keepalive: true` or `navigator.sendBeacon`. |
 | `dispose` | Every room, when the view leaves the tree. |
 | `app` | Every room, on `controller.endSessions()`. |
+| `close` | Every room, on `controller.close()`. |
+
+Ending a session on your server, or with `endSessions()`, does not stop the player. To take the player down while the view stays mounted, call `controller.close()`; `controller.reload()` opens it again.
 
 `onEndSession` is called without waiting; an exception from it is ignored (the gateway reaps a session anyway).
 
